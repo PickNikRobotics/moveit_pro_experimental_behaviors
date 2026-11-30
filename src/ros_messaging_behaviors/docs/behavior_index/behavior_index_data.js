@@ -4,7 +4,7 @@ window.BEHAVIOR_INDEX = {
   "categories": [
     {
       "folder": "ros_messaging_behaviors",
-      "summary": "Wait for a ROS message on a topic and copy it to the blackboard.",
+      "summary": "Wait for a ROS message on a topic and copy it to the blackboard, publish a message on a topic, or keep topics subscribed.",
       "behaviors": [
         {
           "id": "GetPoseStampedFromTopic",
@@ -32,6 +32,108 @@ window.BEHAVIOR_INDEX = {
               "type": "std::string",
               "default": "",
               "description": "PoseStamped topic name."
+            }
+          ]
+        },
+        {
+          "id": "GetStringFromTopic",
+          "node_type": "Action",
+          "subcategory": "",
+          "description": "",
+          "ports": [
+            {
+              "name": "message_out",
+              "direction": "output",
+              "type": "std_msgs::msg::String_<std::allocator<void> >",
+              "default": null,
+              "description": "String message."
+            },
+            {
+              "name": "message_timeout_sec",
+              "direction": "input",
+              "type": "double",
+              "default": "-1.000000",
+              "description": "Maximum duration in seconds to wait for string message to be published before failing. Set to -1.0 to wait indefinitely."
+            },
+            {
+              "name": "topic_name",
+              "direction": "input",
+              "type": "std::string",
+              "default": "",
+              "description": "String topic name."
+            }
+          ]
+        },
+        {
+          "id": "MaintainTopicSubscription",
+          "node_type": "Action",
+          "subcategory": "ROS Messaging",
+          "description": "\n                <p>Holds subscriptions to one or more topics, of any message type, open while this Behavior is RUNNING, and drops them when it is halted.</p>\n                <p>Some drivers publish a stream only while it has a subscriber, for example a depth camera that computes depth only on demand. Run this Behavior in a Parallel next to the steps that read the stream, such as GetPointCloud or GetCameraInfo. When those steps finish, the Parallel halts this Behavior and the driver can stop the stream again.</p>\n                <p>The message type of each topic is read from the ROS graph, so you do not set it. A topic that has no publisher yet is retried on every tick.</p>\n            ",
+          "ports": [
+            {
+              "name": "topic_names",
+              "direction": "input",
+              "type": "std::string",
+              "default": null,
+              "description": "Semicolon-separated list of topics to keep a subscription open on while this Behavior runs."
+            }
+          ]
+        },
+        {
+          "id": "PublishPoseStamped",
+          "node_type": "Action",
+          "subcategory": "ROS Messaging",
+          "description": "\n                <p>Publishes a <code>geometry_msgs/PoseStamped</code> from the blackboard to a latched topic, so other tools can show a pose the Objective computed, for example as a camera overlay.</p>\n                <p>The publisher is transient-local and keeps the last pose, so a subscriber that starts after the tick still receives it. Exits with FAILURE when either port is unset, having published nothing.</p>\n            ",
+          "ports": [
+            {
+              "name": "pose",
+              "direction": "input",
+              "type": "geometry_msgs::msg::PoseStamped_<std::allocator<void> >",
+              "default": null,
+              "description": "Pose to publish. Its header is kept as it is."
+            },
+            {
+              "name": "topic_name",
+              "direction": "input",
+              "type": "std::string",
+              "default": null,
+              "description": "Topic to publish on. The topic is latched (transient-local)."
+            }
+          ]
+        },
+        {
+          "id": "PublishTwistStamped",
+          "node_type": "Action",
+          "subcategory": "ROS Messaging",
+          "description": "\n                <p>\n                    Publish a <code>geometry_msgs::msg::TwistStamped</code> message to a topic.\n                </p>\n            ",
+          "ports": [
+            {
+              "name": "message",
+              "direction": "input",
+              "type": "geometry_msgs::msg::TwistStamped_<std::allocator<void> >",
+              "default": null,
+              "description": "The TwistStamped message to publish."
+            },
+            {
+              "name": "queue_size",
+              "direction": "input",
+              "type": "unsigned long",
+              "default": "1",
+              "description": "The queue size for the publisher."
+            },
+            {
+              "name": "topic",
+              "direction": "input",
+              "type": "std::string",
+              "default": "",
+              "description": "The topic the message should be published to."
+            },
+            {
+              "name": "use_best_effort",
+              "direction": "input",
+              "type": "bool",
+              "default": "false",
+              "description": "Whether the publisher's reliability should be best effort (true) or reliable (false)."
             }
           ]
         }
