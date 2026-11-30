@@ -246,6 +246,78 @@ window.BEHAVIOR_INDEX = {
       ]
     },
     {
+      "folder": "conversion_behaviors",
+      "summary": "Convert between strings, numbers and vectors of numbers.",
+      "behaviors": [
+        {
+          "id": "CreateVectorOfDoubles",
+          "node_type": "Action",
+          "subcategory": "User Created Behaviors",
+          "description": "Creates a vector of doubles from the input port",
+          "ports": [
+            {
+              "name": "input",
+              "direction": "input",
+              "type": "std::vector<double, std::allocator<double> >",
+              "default": "{input}",
+              "description": "The input vector of doubles"
+            },
+            {
+              "name": "output",
+              "direction": "output",
+              "type": "std::vector<double, std::allocator<double> >",
+              "default": "{output}",
+              "description": "The output vector of doubles."
+            }
+          ]
+        },
+        {
+          "id": "DoubleToString",
+          "node_type": "Action",
+          "subcategory": "User Created Behaviors",
+          "description": "Creates a string from the double provided",
+          "ports": [
+            {
+              "name": "double_in",
+              "direction": "input",
+              "type": "double",
+              "default": "{double_in}",
+              "description": "The input double"
+            },
+            {
+              "name": "string_out",
+              "direction": "output",
+              "type": "std::string",
+              "default": "{string_out}",
+              "description": "The output string."
+            }
+          ]
+        },
+        {
+          "id": "StringToDouble",
+          "node_type": "Action",
+          "subcategory": "User Created Behaviors",
+          "description": "Creates a double from the string provided",
+          "ports": [
+            {
+              "name": "double_out",
+              "direction": "output",
+              "type": "double",
+              "default": "{double_out}",
+              "description": "The output double."
+            },
+            {
+              "name": "string_in",
+              "direction": "input",
+              "type": "std::string",
+              "default": "{string_in}",
+              "description": "The input string"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "folder": "geometry_behaviors",
       "summary": "Pose, axis and box math: orient, rotate, grid and test poses against boxes.",
       "behaviors": [
@@ -2668,6 +2740,63 @@ window.BEHAVIOR_INDEX = {
       ]
     },
     {
+      "folder": "tf_behaviors",
+      "summary": "Publish a static transform and watch the height of a TF frame.",
+      "behaviors": [
+        {
+          "id": "MonitorTransformZBelowThreshold",
+          "node_type": "Action",
+          "subcategory": "Monitors",
+          "description": "\n    <p>\n        Returns SUCCESS as soon as the source frame's Z coordinate, expressed in the target\n        frame, drops to or below <code>threshold_z</code>. Until then the behavior returns\n        RUNNING. On TF lookup failure it also returns RUNNING (the parent Parallel keeps\n        ticking, the lookup retries next tick).\n    </p>\n    <p>\n        Use under a Parallel(success_count=1) alongside other stop conditions for an open-loop\n        descent — typically an F/T magnitude monitor plus a wall-clock timeout. The threshold\n        is the world Z at which the carried object would sit on the target surface (surface Z\n        + half the object's vertical extent + clearance), so the descent stops at the surface\n        even if the F/T sensor never trips.\n    </p>\n",
+          "ports": [
+            {
+              "name": "source_frame_id",
+              "direction": "input",
+              "type": "std::string",
+              "default": "grasp_link",
+              "description": "Source frame whose origin's Z coordinate is monitored."
+            },
+            {
+              "name": "target_frame_id",
+              "direction": "input",
+              "type": "std::string",
+              "default": "world",
+              "description": "Target frame for the TF lookup. The Z coordinate is read in this frame."
+            },
+            {
+              "name": "threshold_z",
+              "direction": "input",
+              "type": "double",
+              "default": "0.000000",
+              "description": "Z threshold (m). The behavior returns SUCCESS the first tick source_frame_id's Z (in target_frame_id) is <= threshold_z."
+            }
+          ]
+        },
+        {
+          "id": "PublishStaticTransform",
+          "node_type": "Action",
+          "subcategory": "Utilities",
+          "description": "\n    <p>Publishes a static transform to /tf_static from a PoseStamped.</p>\n    <p>Use this to bridge frames that are not connected in the TF tree,\n       e.g. connecting a calibrated scene camera to the world frame.</p>\n",
+          "ports": [
+            {
+              "name": "child_frame_id",
+              "direction": "input",
+              "type": "std::string",
+              "default": "scene_camera_link",
+              "description": "Child frame ID for the static transform"
+            },
+            {
+              "name": "pose",
+              "direction": "input",
+              "type": "geometry_msgs::msg::PoseStamped_<std::allocator<void> >",
+              "default": null,
+              "description": "Pose defining the transform (frame_id = parent, position/orientation = transform)"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "folder": "trajectory_behaviors",
       "summary": "Check and clean up joint trajectories: blend deviation and back-and-forth points.",
       "behaviors": [
@@ -2768,6 +2897,206 @@ window.BEHAVIOR_INDEX = {
               "type": "double",
               "default": "0.000000",
               "description": "ABA detection: ignore steps smaller than this when computing cosine."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "folder": "utility_behaviors",
+      "summary": "Small helpers: elapsed-time checks after StopwatchBegin, and a random pick from a list.",
+      "behaviors": [
+        {
+          "id": "SelectRandomStringFromVector",
+          "node_type": "Action",
+          "subcategory": "Utilities",
+          "description": "Selects one random element from a vector of strings",
+          "ports": [
+            {
+              "name": "input_vector",
+              "direction": "input",
+              "type": "std::vector<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::allocator<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > > >",
+              "default": null,
+              "description": "Input vector to sample from"
+            },
+            {
+              "name": "random_selection",
+              "direction": "output",
+              "type": "std::string",
+              "default": null,
+              "description": "Randomly selected item from input_vector"
+            }
+          ]
+        },
+        {
+          "id": "StopWatchCheck",
+          "node_type": "Action",
+          "subcategory": "Utility",
+          "description": "Checks if a specified duration has elapsed since a given timestamp",
+          "ports": [
+            {
+              "name": "duration_msec",
+              "direction": "input",
+              "type": "int",
+              "default": null,
+              "description": "The duration in milliseconds to check if elapsed"
+            },
+            {
+              "name": "timestamp",
+              "direction": "input",
+              "type": "std::chrono::time_point<std::chrono::_V2::steady_clock, std::chrono::duration<long, std::ratio<1l, 1000000000l> > >",
+              "default": null,
+              "description": "The epoch timestamp to compare against"
+            }
+          ]
+        },
+        {
+          "id": "StopwatchLog",
+          "node_type": "Action",
+          "subcategory": "Utility",
+          "description": "\n                <p>\n                    Log a message and the time elapsed since a timepoint provided on an input data port.\n                </p>\n            ",
+          "ports": [
+            {
+              "name": "elapsed_time_double_s",
+              "direction": "output",
+              "type": "double",
+              "default": "{elapsed_time_double_s}",
+              "description": "Elapsed time double (seconds)"
+            },
+            {
+              "name": "elapsed_time_str",
+              "direction": "output",
+              "type": "std::string",
+              "default": "{elapsed_time_str}",
+              "description": "Elapsed time (seconds) as a formatted string"
+            },
+            {
+              "name": "log_message_bool",
+              "direction": "input",
+              "type": "bool",
+              "default": "true",
+              "description": "Whether to log the message"
+            },
+            {
+              "name": "message",
+              "direction": "input",
+              "type": "std::string",
+              "default": null,
+              "description": "Message to log (required if log_message_bool is true)."
+            },
+            {
+              "name": "timepoint",
+              "direction": "input",
+              "type": "std::chrono::time_point<std::chrono::_V2::steady_clock, std::chrono::duration<long, std::ratio<1l, 1000000000l> > >",
+              "default": "{timepoint}",
+              "description": "Measure time elapsed since this timepoint."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "folder": "visualization_behaviors",
+      "summary": "Publish, modify and delete visualization markers.",
+      "behaviors": [
+        {
+          "id": "ClearStaleContourMarkers",
+          "node_type": "Action",
+          "subcategory": "Visualization",
+          "description": "Deletes the stale triads/line a longer previous contour left in a VisualizePath namespace, using per-id DELETE (honored regardless of the UI's Auto-Clear on Run).",
+          "ports": [
+            {
+              "name": "marker_name",
+              "direction": "input",
+              "type": "std::string",
+              "default": null,
+              "description": "VisualizePath marker_name whose stale markers to clear (e.g. left_path)."
+            },
+            {
+              "name": "path",
+              "direction": "input",
+              "type": "std::vector<geometry_msgs::msg::PoseStamped_<std::allocator<void> >, std::allocator<geometry_msgs::msg::PoseStamped_<std::allocator<void> > > >",
+              "default": null,
+              "description": "The contour about to be drawn by the matching VisualizePath; its size sets how many triads will exist this pass."
+            },
+            {
+              "name": "topic",
+              "direction": "input",
+              "type": "std::string",
+              "default": "/visual_markers",
+              "description": "Marker topic to publish DELETEs on."
+            }
+          ]
+        },
+        {
+          "id": "PublishMarkerArray",
+          "node_type": "Action",
+          "subcategory": "Visualization",
+          "description": "Publishes a pre-built visualization MarkerArray on the given topic",
+          "ports": [
+            {
+              "name": "marker_array",
+              "direction": "input",
+              "type": "visualization_msgs::msg::MarkerArray_<std::allocator<void> >",
+              "default": null,
+              "description": "MarkerArray to publish verbatim (e.g. a cached array)"
+            },
+            {
+              "name": "topic",
+              "direction": "input",
+              "type": "std::string",
+              "default": "/visual_markers",
+              "description": "Topic to publish the MarkerArray on"
+            }
+          ]
+        },
+        {
+          "id": "PublishModifyMarkers",
+          "node_type": "Action",
+          "subcategory": "Visualization",
+          "description": "Publishes or modifies visualization markers on the /visual_markers topic",
+          "ports": [
+            {
+              "name": "color",
+              "direction": "input",
+              "type": "std_msgs::msg::ColorRGBA_<std::allocator<void> >",
+              "default": null,
+              "description": "Color of the markers in RGBA"
+            },
+            {
+              "name": "marker_poses",
+              "direction": "input",
+              "type": "std::vector<geometry_msgs::msg::PoseStamped_<std::allocator<void> >, std::allocator<geometry_msgs::msg::PoseStamped_<std::allocator<void> > > >",
+              "default": null,
+              "description": "Vector of poses for the markers"
+            },
+            {
+              "name": "marker_scale",
+              "direction": "input",
+              "type": "std::vector<double, std::allocator<double> >",
+              "default": null,
+              "description": "Scale of the markers in xyz [x, y, z]"
+            },
+            {
+              "name": "marker_type",
+              "direction": "input",
+              "type": "int",
+              "default": null,
+              "description": "Marker type (0=ARROW, 1=CUBE, 2=SPHERE, 3=CYLINDER, etc.)"
+            },
+            {
+              "name": "namespace",
+              "direction": "input",
+              "type": "std::string",
+              "default": null,
+              "description": "Namespace for the markers (used to modify/delete markers later)"
+            },
+            {
+              "name": "operation_type",
+              "direction": "input",
+              "type": "int",
+              "default": "0",
+              "description": "Marker action value copied into each marker"
             }
           ]
         }
