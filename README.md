@@ -41,6 +41,7 @@ To use all packages, clone this repository under `src/`; colcon discovers the pa
 | [robot_model_behaviors](src/robot_model_behaviors/README.md) | 2 | Query the loaded robot model: joint limits and forward kinematics of a trajectory. |
 | [ros_messaging_behaviors](src/ros_messaging_behaviors/README.md) | 5 | Wait for a ROS message on a topic and copy it to the blackboard, publish a message on a topic, or keep topics subscribed. |
 | [tf_behaviors](src/tf_behaviors/README.md) | 2 | Publish a static transform and watch the height of a TF frame. |
+| [trajectory_behaviors](src/trajectory_behaviors/README.md) | 2 | Check and clean up joint trajectories: blend deviation and back-and-forth points. |
 | [visualization_behaviors](src/visualization_behaviors/README.md) | 3 | Publish, modify and delete visualization markers. |
 | [yaml_behaviors](src/yaml_behaviors/README.md) | 7 | Read, change and save values, lists, paths and poses in YAML files on disk. |
 
