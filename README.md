@@ -28,6 +28,7 @@ To use all packages, clone this repository under `src/`; colcon discovers the pa
 | --- | ---: | --- |
 | [blackboard_behaviors](src/blackboard_behaviors/README.md) | 2 | Read and write blackboard entries whose key is computed at run time. |
 | [control_interface_behaviors](src/control_interface_behaviors/README.md) | 6 | Build, read and publish ros2_control interface values, such as GPIO commands and states. |
+| [geometry_behaviors](src/geometry_behaviors/README.md) | 10 | Pose, axis and box math: orient, rotate, grid and test poses against boxes. |
 | [grasping_behaviors](src/grasping_behaviors/README.md) | 5 | Filter graspable objects, read their shape, label the pick direction, and make grasp and place candidates. |
 | [image_behaviors](src/image_behaviors/README.md) | 7 | Work with 2D masks and images: find points in masks, pick the best mask, draw points, save depth images, project pixels onto a plane, crop an object. |
 | [joint_state_behaviors](src/joint_state_behaviors/README.md) | 9 | Read, edit and compare joint values in JointState, RobotJointState and RobotState messages. |
