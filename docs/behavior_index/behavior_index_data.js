@@ -246,6 +246,615 @@ window.BEHAVIOR_INDEX = {
       ]
     },
     {
+      "folder": "grasping_behaviors",
+      "summary": "Filter graspable objects, read their shape, label the pick direction and make grasp candidates.",
+      "behaviors": [
+        {
+          "id": "DeterminePickAlignment",
+          "node_type": "Action",
+          "subcategory": "Grasping",
+          "description": "\n    <p>\n        Classifies a grasp pose as <b>top</b> or <b>side</b> relative to a fitted\n        object primitive.\n    </p>\n    <p>\n        Compares the grasp pose's local Z axis against the primitive's local Z axis,\n        both expressed in their shared header frame. The <b>primitive_pose</b> and\n        <b>grasp_pose</b> must have matching <code>frame_id</code> values (e.g. both in\n        <code>world</code>).\n    </p>\n    <ul>\n        <li><b>top</b>: grasp Z parallel to primitive Z (approach aligned with the object's Z axis).</li>\n        <li><b>side</b>: grasp Z perpendicular to primitive Z (approach normal to the object's Z axis).</li>\n    </ul>\n    <p>\n        SPHERE primitives have no axis of symmetry; the behavior logs a warning and returns <b>top</b>.\n    </p>\n",
+          "ports": [
+            {
+              "name": "alignment",
+              "direction": "output",
+              "type": "std::string",
+              "default": "{alignment}",
+              "description": "Either 'top' (grasp Z parallel to primitive Z) or 'side' (grasp Z perpendicular to primitive Z)."
+            },
+            {
+              "name": "grasp_pose",
+              "direction": "input",
+              "type": "geometry_msgs::msg::PoseStamped_<std::allocator<void> >",
+              "default": "{grasp_pose}",
+              "description": "Grasp pose to classify. Must have the same frame_id as primitive_pose."
+            },
+            {
+              "name": "primitive_pose",
+              "direction": "input",
+              "type": "geometry_msgs::msg::PoseStamped_<std::allocator<void> >",
+              "default": "{primitive_pose}",
+              "description": "Pose of the primitive in a shared frame. Must have the same frame_id as grasp_pose."
+            },
+            {
+              "name": "solid_primitive",
+              "direction": "input",
+              "type": "shape_msgs::msg::SolidPrimitive_<std::allocator<void> >",
+              "default": "{solid_primitive}",
+              "description": "Object primitive. Its local Z axis is the reference for 'top' vs 'side'."
+            },
+            {
+              "name": "vertical_alignment_threshold",
+              "direction": "input",
+              "type": "double",
+              "default": "0.700000",
+              "description": "Absolute cosine threshold between the grasp's Z axis and the primitive's Z axis. Above this value the grasp is 'top'; at or below it is 'side'. Default 0.7 (~45 deg)."
+            }
+          ]
+        },
+        {
+          "id": "ExtractGraspableObjectPrimitive",
+          "node_type": "Action",
+          "subcategory": "Grasping",
+          "description": "\n    <p>\n        Pulls the first <b>shape_msgs::msg::SolidPrimitive</b> out of a\n        <b>moveit_studio_vision_msgs::msg::GraspableObject</b>'s underlying collision object.\n        Fails if the object has no primitives.\n    </p>\n",
+          "ports": [
+            {
+              "name": "graspable_object",
+              "direction": "input",
+              "type": "moveit_studio_vision_msgs::msg::GraspableObject_<std::allocator<void> >",
+              "default": "{graspable_object}",
+              "description": "GraspableObject to extract the primitive from."
+            },
+            {
+              "name": "solid_primitive",
+              "direction": "output",
+              "type": "shape_msgs::msg::SolidPrimitive_<std::allocator<void> >",
+              "default": "{solid_primitive}",
+              "description": "First SolidPrimitive from the GraspableObject's collision object."
+            }
+          ]
+        },
+        {
+          "id": "FilterGraspableObjects",
+          "node_type": "Action",
+          "subcategory": "Perception - 3D",
+          "description": "Filters graspable objects by maximum linear dimension and optionally by volume. Results are sorted by centroid height (highest Z first). Publishes blue markers for rejected objects and green for accepted.",
+          "ports": [
+            {
+              "name": "max_linear_dimension",
+              "direction": "input",
+              "type": "double",
+              "default": "0.20",
+              "description": "Maximum allowed dimension along any single axis (meters)."
+            },
+            {
+              "name": "max_volume_cm3",
+              "direction": "input",
+              "type": "double",
+              "default": "-1.0",
+              "description": "Maximum allowed bounding volume in cubic centimeters. Set to <= 0 to skip volume filtering."
+            },
+            {
+              "name": "objects_in",
+              "direction": "input",
+              "type": "std::vector<moveit_studio_vision_msgs::msg::GraspableObject_<std::allocator<void> >, std::allocator<moveit_studio_vision_msgs::msg::GraspableObject_<std::allocator<void> > > >",
+              "default": "{objects}",
+              "description": "Input vector of graspable objects to filter."
+            },
+            {
+              "name": "objects_out",
+              "direction": "output",
+              "type": "std::vector<moveit_studio_vision_msgs::msg::GraspableObject_<std::allocator<void> >, std::allocator<moveit_studio_vision_msgs::msg::GraspableObject_<std::allocator<void> > > >",
+              "default": "{filtered_objects}",
+              "description": "Filtered and sorted graspable objects (highest centroid Z first)."
+            }
+          ]
+        },
+        {
+          "id": "GenerateGraspCandidates",
+          "node_type": "Action",
+          "subcategory": "Grasp Planning",
+          "description": "\n    <p>Generates grasp candidate poses for detected objects based on their fitted primitive shape.</p>\n    <ul>\n      <li><b>Cylinder:</b> Two poses centered on the flat end whose outward normal points most upward in world Z\n          (tried first) — one with Z along the outward end normal, one flipped 180° to point along the inward\n          end normal toward the cylinder's geometric center — followed by <code>num_cylinder_candidates</code>\n          poses evenly spaced around the circumference at mid-height, all with Z-axis pointing radially\n          outward from the surface.</li>\n      <li><b>Box:</b> Up to 3 poses, one centered on each of the most accessible faces\n          (selected by choosing the more upward-facing face from each opposite pair).</li>\n      <li><b>Sphere:</b> One pose at the topmost point plus <code>num_sphere_ring_candidates</code>\n          poses in a ring tilted <code>sphere_tilt_angle_degrees</code> from the vertical,\n          all with Z-axis pointing radially outward.</li>\n    </ul>\n",
+          "ports": [
+            {
+              "name": "grasp_candidates",
+              "direction": "output",
+              "type": "std::vector<geometry_msgs::msg::PoseStamped_<std::allocator<void> >, std::allocator<geometry_msgs::msg::PoseStamped_<std::allocator<void> > > >",
+              "default": "{grasp_candidates}",
+              "description": "Grasp candidate poses on object surfaces."
+            },
+            {
+              "name": "graspable_object",
+              "direction": "input",
+              "type": "moveit_studio_vision_msgs::msg::GraspableObject_<std::allocator<void> >",
+              "default": "{graspable_object}",
+              "description": "A single graspable object from shape fitting."
+            },
+            {
+              "name": "num_cylinder_candidates",
+              "direction": "input",
+              "type": "int",
+              "default": "8",
+              "description": "Number of grasp candidates to generate around each cylinder."
+            },
+            {
+              "name": "num_sphere_ring_candidates",
+              "direction": "input",
+              "type": "int",
+              "default": "4",
+              "description": "Number of grasp candidates in the tilted ring around each sphere."
+            },
+            {
+              "name": "point_cloud",
+              "direction": "input",
+              "type": "sensor_msgs::msg::PointCloud2_<std::allocator<void> >",
+              "default": "{point_cloud}",
+              "description": "Input point cloud."
+            },
+            {
+              "name": "sphere_tilt_angle_degrees",
+              "direction": "input",
+              "type": "double",
+              "default": "22.500000",
+              "description": "Tilt angle in degrees from the vertical for the sphere ring candidates."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "folder": "image_behaviors",
+      "summary": "Work with 2D masks and images: find points in masks, pick the best mask, draw points, save depth images.",
+      "behaviors": [
+        {
+          "id": "FindMaskIndexForPoint",
+          "node_type": "Action",
+          "subcategory": "Perception - 2D",
+          "description": "\n    <p>Finds the index of the first 2D mask that contains a given point (normalized image UV coordinates).</p>\n    <p>The input PointStamped has x,y in [0,1] representing UV coordinates in the image. The behavior\n    walks the masks in input order and returns the index of the first mask whose pixel value at the\n    point is non-zero. Fails if the point is outside every mask.</p>\n",
+          "ports": [
+            {
+              "name": "image",
+              "direction": "input",
+              "type": "sensor_msgs::msg::Image_<std::allocator<void> >",
+              "default": "{image}",
+              "description": "Image used to determine pixel dimensions."
+            },
+            {
+              "name": "mask_index",
+              "direction": "output",
+              "type": "int",
+              "default": "{mask_index}",
+              "description": "Index of the first mask in masks2d that contains the point."
+            },
+            {
+              "name": "masks2d",
+              "direction": "input",
+              "type": "std::vector<moveit_studio_vision_msgs::msg::Mask2D_<std::allocator<void> >, std::allocator<moveit_studio_vision_msgs::msg::Mask2D_<std::allocator<void> > > >",
+              "default": "{masks2d}",
+              "description": "2D masks."
+            },
+            {
+              "name": "point",
+              "direction": "input",
+              "type": "geometry_msgs::msg::PointStamped_<std::allocator<void> >",
+              "default": "{point}",
+              "description": "Point with x,y in [0,1] as image UV coordinates."
+            }
+          ]
+        },
+        {
+          "id": "FindPointsInMasks",
+          "node_type": "Action",
+          "subcategory": "Perception - 2D",
+          "description": "\n    <p>Finds which points (in normalized image UV coordinates) fall inside any of the given 2D masks.</p>\n    <p>Each input PointStamped has x,y in [0,1] representing UV coordinates in the image.\n    The behavior checks each point against every mask and returns the indices of points\n    that fall inside at least one mask. Fails if no points are inside any mask.</p>\n",
+          "ports": [
+            {
+              "name": "image",
+              "direction": "input",
+              "type": "sensor_msgs::msg::Image_<std::allocator<void> >",
+              "default": "{image}",
+              "description": "Image used to determine pixel dimensions."
+            },
+            {
+              "name": "masks2d",
+              "direction": "input",
+              "type": "std::vector<moveit_studio_vision_msgs::msg::Mask2D_<std::allocator<void> >, std::allocator<moveit_studio_vision_msgs::msg::Mask2D_<std::allocator<void> > > >",
+              "default": "{masks2d}",
+              "description": "2D masks."
+            },
+            {
+              "name": "point_indices",
+              "direction": "output",
+              "type": "std::vector<int, std::allocator<int> >",
+              "default": "{point_indices}",
+              "description": "Indices of points that fall inside at least one mask."
+            },
+            {
+              "name": "points",
+              "direction": "input",
+              "type": "std::vector<geometry_msgs::msg::PointStamped_<std::allocator<void> >, std::allocator<geometry_msgs::msg::PointStamped_<std::allocator<void> > > >",
+              "default": "{points}",
+              "description": "Points with x,y in [0,1] as image UV coordinates."
+            }
+          ]
+        },
+        {
+          "id": "GetHighestConfidenceMask",
+          "node_type": "Action",
+          "subcategory": "Perception - Segmentation",
+          "description": "\n    <p>Selects the mask with the highest confidence score from the output of a segmentation behavior.</p>\n    <p>Takes parallel vectors of masks and confidence scores, returns the single best mask and its score.</p>\n",
+          "ports": [
+            {
+              "name": "best_mask",
+              "direction": "output",
+              "type": "moveit_studio_vision_msgs::msg::Mask2D_<std::allocator<void> >",
+              "default": "{best_mask}",
+              "description": "The mask with the highest confidence."
+            },
+            {
+              "name": "best_masks2d",
+              "direction": "output",
+              "type": "std::vector<moveit_studio_vision_msgs::msg::Mask2D_<std::allocator<void> >, std::allocator<moveit_studio_vision_msgs::msg::Mask2D_<std::allocator<void> > > >",
+              "default": "{best_masks2d}",
+              "description": "Single-element vector containing the highest-confidence mask, for use with GetMasks3DFromMasks2D."
+            },
+            {
+              "name": "best_score",
+              "direction": "output",
+              "type": "double",
+              "default": "{best_score}",
+              "description": "The highest confidence score."
+            },
+            {
+              "name": "confidence_scores",
+              "direction": "input",
+              "type": "std::vector<double, std::allocator<double> >",
+              "default": "{confidence_scores}",
+              "description": "Confidence scores parallel to masks2d."
+            },
+            {
+              "name": "masks2d",
+              "direction": "input",
+              "type": "std::vector<moveit_studio_vision_msgs::msg::Mask2D_<std::allocator<void> >, std::allocator<moveit_studio_vision_msgs::msg::Mask2D_<std::allocator<void> > > >",
+              "default": "{masks2d}",
+              "description": "Vector of 2D masks from segmentation."
+            }
+          ]
+        },
+        {
+          "id": "MarkPointsOnImage",
+          "node_type": "Action",
+          "subcategory": "Visualization",
+          "description": "\n    <p>Draws visible markers on an image at each point location and publishes the result.</p>\n    <p>Input points are in normalized image UV coordinates (x,y in [0,1]).\n    A crosshair marker is drawn at each corresponding pixel location and the\n    annotated image is published to the specified topic.</p>\n",
+          "ports": [
+            {
+              "name": "image",
+              "direction": "input",
+              "type": "sensor_msgs::msg::Image_<std::allocator<void> >",
+              "default": "{image}",
+              "description": "Input image to annotate."
+            },
+            {
+              "name": "output_image",
+              "direction": "output",
+              "type": "sensor_msgs::msg::Image_<std::allocator<void> >",
+              "default": "{marked_image}",
+              "description": "The annotated image."
+            },
+            {
+              "name": "points",
+              "direction": "input",
+              "type": "std::vector<geometry_msgs::msg::PointStamped_<std::allocator<void> >, std::allocator<geometry_msgs::msg::PointStamped_<std::allocator<void> > > >",
+              "default": "{points}",
+              "description": "Points with x,y in [0,1] as image UV coordinates."
+            },
+            {
+              "name": "topic",
+              "direction": "input",
+              "type": "std::string",
+              "default": "/marked_image",
+              "description": "Topic to publish the annotated image to."
+            }
+          ]
+        },
+        {
+          "id": "SaveDepthImageToFile",
+          "node_type": "Action",
+          "subcategory": "Perception - 2D Image",
+          "description": "Save a depth image to a 16-bit PNG file. Unlike SaveImageToFile, this preserves the original depth encoding instead of converting to BGR8.",
+          "ports": [
+            {
+              "name": "file_path",
+              "direction": "input",
+              "type": "std::string",
+              "default": "~/.config/moveit_pro/saved_behavior_data",
+              "description": "Directory to save the depth image in."
+            },
+            {
+              "name": "file_prefix",
+              "direction": "input",
+              "type": "std::string",
+              "default": "depth",
+              "description": "Prefix for the output filename."
+            },
+            {
+              "name": "image",
+              "direction": "input",
+              "type": "sensor_msgs::msg::Image_<std::allocator<void> >",
+              "default": "{depth_image}",
+              "description": "Depth image (16UC1 or 32FC1)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "folder": "joint_state_behaviors",
+      "summary": "Read and edit joint values in JointState, RobotState and RobotState messages.",
+      "behaviors": [
+        {
+          "id": "CreateEmptyMultiDOFJointState",
+          "node_type": "Action",
+          "subcategory": "Robot State",
+          "description": "Creates an empty MultiDOFJointState message",
+          "ports": [
+            {
+              "name": "output_state",
+              "direction": "output",
+              "type": "sensor_msgs::msg::MultiDOFJointState_<std::allocator<void> >",
+              "default": null,
+              "description": "Empty MultiDOFJointState message"
+            }
+          ]
+        },
+        {
+          "id": "FilterRobotJointState",
+          "node_type": "Action",
+          "subcategory": "Robot State",
+          "description": "Filters a JointState message to only include joints from a specific planning group",
+          "ports": [
+            {
+              "name": "input_robot_joint_state",
+              "direction": "input",
+              "type": "moveit_msgs::msg::RobotState_<std::allocator<void> >",
+              "default": null,
+              "description": "Input robot joint state with all robot joints"
+            },
+            {
+              "name": "output_robot_joint_state",
+              "direction": "output",
+              "type": "moveit_msgs::msg::RobotState_<std::allocator<void> >",
+              "default": null,
+              "description": "Output robot joint state containing only planning group joints"
+            },
+            {
+              "name": "planning_group_name",
+              "direction": "input",
+              "type": "std::string",
+              "default": null,
+              "description": "Name of the planning group to filter joints for"
+            }
+          ]
+        },
+        {
+          "id": "FilterRobotStateToJoints",
+          "node_type": "Action",
+          "subcategory": "Utility",
+          "description": "Keeps only the named joints of a RobotState, so a waypoint saved with every joint on the robot can be handed to a planner that requires a subset of one planning group.",
+          "ports": [
+            {
+              "name": "input_state",
+              "direction": "input",
+              "type": "moveit_msgs::msg::RobotState_<std::allocator<void> >",
+              "default": "{input_state}",
+              "description": "RobotState to filter, typically straight from RetrieveWaypoint."
+            },
+            {
+              "name": "joint_names",
+              "direction": "input",
+              "type": "std::vector<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::allocator<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > > >",
+              "default": "",
+              "description": "Semicolon-separated joints to keep, in the order they should appear in the output."
+            },
+            {
+              "name": "output_state",
+              "direction": "output",
+              "type": "moveit_msgs::msg::RobotState_<std::allocator<void> >",
+              "default": "{output_state}",
+              "description": "The same state carrying only the named joints."
+            }
+          ]
+        },
+        {
+          "id": "GetJointValueFromRobotJointState",
+          "node_type": "Action",
+          "subcategory": "Robot State",
+          "description": "Gets a joint value from a RobotState message",
+          "ports": [
+            {
+              "name": "joint_name",
+              "direction": "input",
+              "type": "std::string",
+              "default": null,
+              "description": "Name of the joint to query"
+            },
+            {
+              "name": "joint_value",
+              "direction": "output",
+              "type": "double",
+              "default": null,
+              "description": "Value of the joint"
+            },
+            {
+              "name": "robot_joint_state",
+              "direction": "input",
+              "type": "moveit_msgs::msg::RobotState_<std::allocator<void> >",
+              "default": null,
+              "description": "Input robot joint state"
+            }
+          ]
+        },
+        {
+          "id": "IsJointPositionInRange",
+          "node_type": "Action",
+          "subcategory": "Utility",
+          "description": "Succeeds if one joint's current position (from a planning scene's robot state) is within [min_position, max_position], and fails otherwise. Outputs the position either way. Written as a grasp check for grippers whose close action succeeds whether or not it caught anything: the finger joint stalls part way on a part and runs to its end stop on nothing.",
+          "ports": [
+            {
+              "name": "joint_name",
+              "direction": "input",
+              "type": "std::string",
+              "default": "",
+              "description": "The joint to check."
+            },
+            {
+              "name": "max_position",
+              "direction": "input",
+              "type": "double",
+              "default": null,
+              "description": "Highest position that counts as in range (inclusive)."
+            },
+            {
+              "name": "min_position",
+              "direction": "input",
+              "type": "double",
+              "default": null,
+              "description": "Lowest position that counts as in range (inclusive)."
+            },
+            {
+              "name": "planning_scene",
+              "direction": "input",
+              "type": "moveit_msgs::msg::PlanningScene_<std::allocator<void> >",
+              "default": "{planning_scene}",
+              "description": "Scene whose robot state is read, typically straight from GetCurrentPlanningScene."
+            },
+            {
+              "name": "position",
+              "direction": "output",
+              "type": "double",
+              "default": "{joint_position}",
+              "description": "The joint's current position."
+            }
+          ]
+        },
+        {
+          "id": "RobotStateFromPoseAxis",
+          "node_type": "Action",
+          "subcategory": "Utility",
+          "description": "Builds a one-joint RobotState whose value is a translation component of a pose, for lining a prismatic axis up with something the tree only knows as a pose.",
+          "ports": [
+            {
+              "name": "axis",
+              "direction": "input",
+              "type": "std::string",
+              "default": "X",
+              "description": "Which translation component to take: X, Y or Z."
+            },
+            {
+              "name": "input_pose",
+              "direction": "input",
+              "type": "geometry_msgs::msg::PoseStamped_<std::allocator<void> >",
+              "default": "{input_pose}",
+              "description": "Pose whose translation supplies the joint value."
+            },
+            {
+              "name": "joint_name",
+              "direction": "input",
+              "type": "std::string",
+              "default": "linear_x_joint",
+              "description": "The single joint the goal names."
+            },
+            {
+              "name": "offset",
+              "direction": "input",
+              "type": "double",
+              "default": "0.0",
+              "description": "Added to the coordinate before it becomes the joint value."
+            },
+            {
+              "name": "robot_state",
+              "direction": "output",
+              "type": "moveit_msgs::msg::RobotState_<std::allocator<void> >",
+              "default": "{robot_state}",
+              "description": "One-joint goal, ready for Move to Joint State's target_joint_state."
+            }
+          ]
+        },
+        {
+          "id": "SetJointStateValues",
+          "node_type": "Action",
+          "subcategory": "User Created Behaviors",
+          "description": "Overwrites joint values in a JointState message",
+          "ports": [
+            {
+              "name": "joint_names",
+              "direction": "input",
+              "type": "std::vector<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::allocator<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > > >",
+              "default": "{joint_names}",
+              "description": "The joints to overwrite"
+            },
+            {
+              "name": "joint_state_in",
+              "direction": "input",
+              "type": "sensor_msgs::msg::JointState_<std::allocator<void> >",
+              "default": "{joint_state_in}",
+              "description": "The JointState input"
+            },
+            {
+              "name": "joint_state_out",
+              "direction": "output",
+              "type": "sensor_msgs::msg::JointState_<std::allocator<void> >",
+              "default": "{joint_state_out}",
+              "description": "The overwritten JointState"
+            },
+            {
+              "name": "joint_values",
+              "direction": "input",
+              "type": "std::vector<double, std::allocator<double> >",
+              "default": "{joint_values}",
+              "description": "The values to overwrite"
+            }
+          ]
+        },
+        {
+          "id": "SetJointValueInRobotJointState",
+          "node_type": "Action",
+          "subcategory": "Robot State",
+          "description": "Sets a joint value in a RobotState message",
+          "ports": [
+            {
+              "name": "input_robot_joint_state",
+              "direction": "input",
+              "type": "moveit_msgs::msg::RobotState_<std::allocator<void> >",
+              "default": null,
+              "description": "Input robot joint state"
+            },
+            {
+              "name": "joint_name",
+              "direction": "input",
+              "type": "std::string",
+              "default": null,
+              "description": "Name of the joint to modify"
+            },
+            {
+              "name": "joint_value",
+              "direction": "input",
+              "type": "double",
+              "default": null,
+              "description": "New value for the joint"
+            },
+            {
+              "name": "output_robot_joint_state",
+              "direction": "output",
+              "type": "moveit_msgs::msg::RobotState_<std::allocator<void> >",
+              "default": null,
+              "description": "Output robot joint state with modified value"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "folder": "robot_model_behaviors",
       "summary": "Query the loaded robot model: joint limits and forward kinematics of a trajectory.",
       "behaviors": [
