@@ -31,6 +31,7 @@ To use all packages, clone this repository under `src/`; colcon discovers the pa
 | [conversion_behaviors](src/conversion_behaviors/README.md) | 3 | Convert between strings, numbers and vectors of numbers. |
 | [geometry_behaviors](src/geometry_behaviors/README.md) | 10 | Pose, axis and box math: orient, rotate, grid and test poses against boxes. |
 | [grasping_behaviors](src/grasping_behaviors/README.md) | 5 | Filter graspable objects, read their shape, label the pick direction, and make grasp and place candidates. |
+| [hardware_behaviors](src/hardware_behaviors/README.md) | 1 | Activate or deactivate a ros2_control hardware component, for example to recover a driver after an error. |
 | [image_behaviors](src/image_behaviors/README.md) | 7 | Work with 2D masks and images: find points in masks, pick the best mask, draw points, save depth images, project pixels onto a plane, crop an object. |
 | [joint_state_behaviors](src/joint_state_behaviors/README.md) | 9 | Read, edit and compare joint values in JointState, RobotJointState and RobotState messages. |
 | [point_cloud_behaviors](src/point_cloud_behaviors/README.md) | 10 | Filter, count, mirror, crop, load and reconstruct point clouds, and find the closest point to a pose. |
