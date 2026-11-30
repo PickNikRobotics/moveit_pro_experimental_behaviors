@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Copy REST Behaviors into a MoveIt Pro workspace</title>
+<style>
+:root { --bg: #080C11; --panel: #0F1620; --text: #E6EBF2; --muted: #A6B4C6; --blue: #4C9BFF; --green: #52E49E; --line: #344255; }
+:root[data-theme="light"] { --bg: #D7DEE9; --panel: #EDF1F6; --text: #141A22; --muted: #46536A; --blue: #0B57F6; --green: #137A4A; --line: #9AAABD; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 system-ui, sans-serif; }
+main { max-width: 900px; margin: auto; padding: 32px 20px 64px; }
+h1 { line-height: 1.2; }
+h2 { margin-top: 32px; color: var(--green); }
+a { color: var(--blue); }
+code { font-family: ui-monospace, monospace; }
+pre, .note { padding: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+pre { overflow: auto; }
+button { float: right; padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; color: var(--text); background: var(--panel); cursor: pointer; }
+.meta { color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+<button id="theme" type="button">Light / dark</button>
+<h1>Copy REST Behaviors into your workspace</h1>
+<p><strong><code>restful_behaviors</code> is a complete ROS 2 package that lets a MoveIt Pro Objective call an HTTP/REST service.</strong></p>
+<p>Copy the package, build your user workspace and restart MoveIt Pro. You do not need to write a loader,
+create a parent package or copy the JSON package for a plain HTTP request.</p>
+
+<h2>Requirements</h2>
+<ul>
+<li>MoveIt Pro 10.x on ROS 2 Jazzy.</li>
+<li>A user workspace and a clone of this repository containing <code>src/restful_behaviors/</code>.</li>
+<li>libcurl, declared by the package's <code>libcurl-dev</code> dependency.</li>
+</ul>
+
+<h2>1. Copy the complete package</h2>
+<p>Keep its source, headers, manifest, loader, tests, docs and license notices together. The destination must
+not already contain another copy of this package.</p>
+<pre><code>SRC=/path/to/moveit_pro_experimental_behaviors
+WS=/path/to/user_workspace
+cp -R "$SRC/src/restful_behaviors" "$WS/src/"
+cd "$WS"
+moveit_pro build user_workspace</code></pre>
+<p>The copied package contains <code>package.xml</code>, <code>CMakeLists.txt</code>,
+<code>behavior_plugin.yaml</code>, <code>restful_behaviors_plugin_description.xml</code>,
+<code>include/restful_behaviors/</code>, <code>src/</code>, <code>test/</code> and <code>docs/</code>.
+Keep <code>LICENSE</code> and <code>NOTICE</code>.</p>
+
+<h2>2. Restart MoveIt Pro</h2>
+<p><code>behavior_plugin.yaml</code> registers <code>restful_behaviors::RestfulBehaviorsLoader</code>
+automatically. Remove any older plugin that also registers <code>SendHttpRequest</code>.</p>
+<p>If your setup does not read that file, add this entry to the robot config instead:</p>
+<pre><code>objectives:
+  behavior_loader_plugins:
+    restful_behaviors:
+      - "restful_behaviors::RestfulBehaviorsLoader"</code></pre>
+<p>A robot config that requires this package should declare it in its manifest:</p>
+<pre><code>&lt;exec_depend&gt;restful_behaviors&lt;/exec_depend&gt;</code></pre>
+
+<h2>3. Call your service</h2>
+<p>Use this fragment in an existing Objective. Change the URL to your service. This example uses a local
+server; use HTTPS when crossing an untrusted network.</p>
+<pre><code>&lt;SendHttpRequest url="http://127.0.0.1:8080/api/jobs" method="GET"
+                 query_parameters='{"id": "42"}'
+                 status_code="{job_status}" response_body="{job}"/&gt;</code></pre>
+<p>The Behavior returns SUCCESS for a successful HTTP status. Other statuses, invalid input, connection
+errors and timeouts return FAILURE. It writes <code>status_code</code>, <code>response_body</code>,
+<code>response_headers</code> and <code>error_message</code> on every run. A halt cancels the request.</p>
+<p><code>status_code</code> is an integer. Do not connect its blackboard key directly to a string port.
+Use a Script to create a text copy first if needed.</p>
+
+<h2>4. Optional JSON processing</h2>
+<p>Copy <code>src/json_behaviors/</code> as well when you need to build a JSON body or read a field from a JSON
+response. REST has no build dependency on that package. The <code>body</code> port can also take JSON text
+written directly in the Objective.</p>
+
+<div class="note"><strong>Security:</strong> keep TLS verification enabled. Do not store tokens in Objective
+XML. Set secrets at run time and check response fields before they drive motion. Disable verification only
+for a trusted device on a network you control.</div>
+
+<h2>Ports and troubleshooting</h2>
+<ul>
+<li>All IDs, port types and defaults: <a href="behavior_index/index.html">offline Behavior index</a>.</li>
+<li>Request rules and migration from the earlier HTTP Behavior: <a href="restful_behaviors.md">usage guide</a>.</li>
+<li>Missing CURL: check the package's <code>libcurl-dev</code> dependency and rebuild the user workspace.</li>
+<li>Behavior not listed: check that the package built and restart MoveIt Pro. Check the loader entry only
+if your setup does not use <code>behavior_plugin.yaml</code>.</li>
+<li>Certificate error: install the server's CA certificate in the image instead of disabling verification
+on an untrusted network.</li>
+</ul>
+<p class="meta">Target: MoveIt Pro 10.x / ROS 2 Jazzy. Source of truth:
+<code>src/send_http_request.cpp</code> and <code>include/restful_behaviors/send_http_request.hpp</code>,
+relative to the package.</p>
+</main>
+<script>
+document.getElementById('theme').addEventListener('click', function () {
+  var root = document.documentElement;
+  root.setAttribute('data-theme', root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+});
+</script>
+</body>
+</html>

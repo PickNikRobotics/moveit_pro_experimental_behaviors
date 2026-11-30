@@ -1,0 +1,4 @@
+objectives:
+  behavior_loader_plugins:
+    json_behaviors:
+      - "json_behaviors::JsonBehaviorsLoader"
