@@ -952,6 +952,48 @@ window.BEHAVIOR_INDEX = {
       ]
     },
     {
+      "folder": "hardware_behaviors",
+      "summary": "Activate or deactivate a ros2_control hardware component, for example to recover a driver after an error.",
+      "behaviors": [
+        {
+          "id": "SetHardwareComponentState",
+          "node_type": "Action",
+          "subcategory": "Motion - Controls",
+          "description": "\n  <p>Drives a <code>ros2_control</code> hardware component through a lifecycle transition by calling the controller\n  manager's <code>set_hardware_component_state</code> service. This is the Behavior equivalent of\n  <code>ros2 control set_hardware_component_state &lt;name&gt; &lt;state&gt;</code>.</p>\n  <p>Use it on recovery paths where the hardware itself went down rather than just its controllers: a driver error\n  transitions the component out of the active state, and <code>SwitchController</code> alone cannot bring it back. The\n  controller manager works out the transition chain, so an unconfigured component can be taken straight to\n  <code>active</code> in one call.</p>\n  <p>Requesting the state a component is already in reports failure, so wrap a defensive <code>inactive</code> step in\n  a <code>ForceSuccess</code> decorator.</p>\n",
+          "ports": [
+            {
+              "name": "hardware_name",
+              "direction": "input",
+              "type": "std::string",
+              "default": "",
+              "description": "Name of the hardware component to transition, as declared by the <ros2_control name=\"...\"> tag in the URDF. List the available names with `ros2 control list_hardware_components`."
+            },
+            {
+              "name": "service_name",
+              "direction": "input",
+              "type": "std::string",
+              "default": "/controller_manager/set_hardware_component_state",
+              "description": "Name of the controller manager's set_hardware_component_state service."
+            },
+            {
+              "name": "target_state",
+              "direction": "input",
+              "type": "std::string",
+              "default": "active",
+              "description": "Target lifecycle state: active, inactive, unconfigured, or finalized."
+            },
+            {
+              "name": "timeout",
+              "direction": "input",
+              "type": "double",
+              "default": "10.000000",
+              "description": "Seconds to wait for the service response before failing. A negative value waits indefinitely."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "folder": "image_behaviors",
       "summary": "Work with 2D masks and images: find points in masks, pick the best mask, draw points, save depth images, project pixels onto a plane, crop an object.",
       "behaviors": [
@@ -1555,6 +1597,126 @@ window.BEHAVIOR_INDEX = {
               "type": "moveit_msgs::msg::RobotState_<std::allocator<void> >",
               "default": null,
               "description": "Output robot joint state with modified value"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "folder": "mobile_base_behaviors",
+      "summary": "Drive a differential mobile base from the MoveIt Pro jog commands.",
+      "behaviors": [
+        {
+          "id": "TeleoperateBase",
+          "node_type": "Action",
+          "subcategory": "MuJoCo Simulation",
+          "description": "\n                <p>\n                    Drives a differential-drive base's <code>cmd_vel</code> from the VelocityForceCommand stream\n                    published on <code>/pose_jog/&lt;planning_group&gt;</code> by the Desktop App's Pose tab,\n                    gamepad, and Quest headset teleoperation sources.\n                </p>\n            ",
+          "ports": [
+            {
+              "name": "cmd_vel_topic",
+              "direction": "input",
+              "type": "std::string",
+              "default": "/cmd_vel",
+              "description": "Topic to publish the resulting TwistStamped to."
+            },
+            {
+              "name": "frame_id",
+              "direction": "input",
+              "type": "std::string",
+              "default": "footprint",
+              "description": "Frame ID to stamp the published TwistStamped with."
+            },
+            {
+              "name": "max_angular_velocity",
+              "direction": "input",
+              "type": "double",
+              "default": "2.000000",
+              "description": "Maximum magnitude, in rad/s, for the forwarded angular.z."
+            },
+            {
+              "name": "max_linear_velocity",
+              "direction": "input",
+              "type": "double",
+              "default": "0.800000",
+              "description": "Maximum magnitude, in m/s, for the forwarded linear.x."
+            },
+            {
+              "name": "planning_group",
+              "direction": "input",
+              "type": "std::string",
+              "default": "base",
+              "description": "Planning group whose jog commands to follow. Subscribes to /pose_jog/<planning_group>."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "folder": "mtc_behaviors",
+      "summary": "MoveIt Task Constructor helpers: read the cost of a solution, allow or forbid collisions between two groups.",
+      "behaviors": [
+        {
+          "id": "GetMtcSolutionCost",
+          "node_type": "Action",
+          "subcategory": "Motion - Task Planning",
+          "description": "\n<p>\nExtracts the cost of an MTC solution. Reports the total cost, summed across all sub-trajectories, and the individual\ncost of each sub-trajectory.\n</p>\n",
+          "ports": [
+            {
+              "name": "solution",
+              "direction": "input",
+              "type": "moveit_task_constructor_msgs::msg::Solution_<std::allocator<void> >",
+              "default": "{mtc_solution}",
+              "description": "MoveIt Task Constructor solution."
+            },
+            {
+              "name": "sub_trajectory_costs",
+              "direction": "output",
+              "type": "std::vector<double, std::allocator<double> >",
+              "default": "{sub_trajectory_costs}",
+              "description": "Cost of each individual sub-trajectory, in order."
+            },
+            {
+              "name": "total_cost",
+              "direction": "output",
+              "type": "double",
+              "default": "{total_cost}",
+              "description": "Total cost of the solution, summed across all sub-trajectories."
+            }
+          ]
+        },
+        {
+          "id": "SetCollisionsBetweenGroups",
+          "node_type": "Action",
+          "subcategory": "Motion - Task Planning",
+          "description": "\n                <p>Add an MTC Stage, named '<allow/forbid> collision (group vs. group)', to an MTC Task that modifies the planning scene's Allowed Collision Matrix to permit or forbid collisions between every pair (a, b) where a is drawn from `first_objects` and b is drawn from `second_objects`. Pairs within `first_objects` (e.g. wrist-link to wrist-link) and pairs within `second_objects` (e.g. scene object to scene object) are NOT touched, so SRDF `<disable_collisions reason=\"Adjacent\">` defaults are preserved.</p>\n                <p>Compared to `SetupMTCIgnoreCollisionsBetweenObjects` (single list, cross product with itself), this behavior is the safe choice when one of the groups contains mechanically-adjacent links the SRDF wants always-disabled — typical for the wrist chain (gripper body, tool adapter and camera adapter links, etc.) where adjacent pairs would otherwise get clobbered by the disallow call.</p>\n                <p>This Behavior will add stage(s) that will modify the global planning scene when executed via the `Execute MTC Solution` Subtree.</p>\n            ",
+          "ports": [
+            {
+              "name": "allow_collision",
+              "direction": "input",
+              "type": "bool",
+              "default": "true",
+              "description": "If true, allow collisions between every (a, b) pair where a is in `first_objects` and b is in `second_objects`. If false, forbid them."
+            },
+            {
+              "name": "first_objects",
+              "direction": "input",
+              "type": "std::vector<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::allocator<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > > >",
+              "default": "",
+              "description": "Semicolon-separated list of object names — group A. ACM entries are toggled between every member of this group and every member of `second_objects`. Pairs within this group are NOT touched."
+            },
+            {
+              "name": "second_objects",
+              "direction": "input",
+              "type": "std::vector<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::allocator<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > > >",
+              "default": "",
+              "description": "Semicolon-separated list of object names — group B. ACM entries are toggled between every member of this group and every member of `first_objects`. Pairs within this group are NOT touched."
+            },
+            {
+              "name": "task",
+              "direction": "inout",
+              "type": "std::shared_ptr<moveit_pro::task_constructor::Task>",
+              "default": "{mtc_task}",
+              "description": "MoveIt Task Constructor task."
             }
           ]
         }
@@ -2500,6 +2662,112 @@ window.BEHAVIOR_INDEX = {
               "type": "bool",
               "default": "false",
               "description": "Whether the publisher's reliability should be best effort (true) or reliable (false)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "folder": "trajectory_behaviors",
+      "summary": "Check and clean up joint trajectories: blend deviation and back-and-forth points.",
+      "behaviors": [
+        {
+          "id": "CheckBlendDeviation",
+          "node_type": "Action",
+          "subcategory": "Utility",
+          "description": "\n<p>\nRejects a blended trajectory that strays too far in joint space from the original un-blended path,\nchecked only within the blended regions.\n</p>\n<p>\nBlendJointTrajectories does no collision checking and applies no path-deviation bound, so a large\nblending_radius can produce a smooth Ruckig segment that loops away from the inputs and into collision.\nThis Behavior checks deviation only inside each blend zone: a zone is the set of points (in both the\nblended trajectory and the original concatenated path) within <tt>blend_radius</tt> radians\n(joint-space Euclidean distance) of the connection point between two consecutive input trajectories.\n<tt>blend_radius</tt> must match the value passed to BlendJointTrajectories.\nNo collision checking and no forward kinematics.\n</p>\n",
+          "ports": [
+            {
+              "name": "blend_radius",
+              "direction": "input",
+              "type": "double",
+              "default": null,
+              "description": "Joint-space Euclidean distance (rad) from each connection point that defines the blend zone. Must match the blend_radius passed to BlendJointTrajectories."
+            },
+            {
+              "name": "blended_trajectory",
+              "direction": "input",
+              "type": "trajectory_msgs::msg::JointTrajectory_<std::allocator<void> >",
+              "default": "{connected_joint_trajectory}",
+              "description": "The blended output of BlendJointTrajectories."
+            },
+            {
+              "name": "max_joint_deviation",
+              "direction": "input",
+              "type": "double",
+              "default": "0.100000",
+              "description": "Max allowed joint-space distance (rad) of any blended point from the reference path within the blend zone."
+            },
+            {
+              "name": "measured_deviation",
+              "direction": "output",
+              "type": "double",
+              "default": "{blend_deviation}",
+              "description": "The largest joint-space deviation found within any blend zone (rad)."
+            },
+            {
+              "name": "original_trajectories",
+              "direction": "input",
+              "type": "std::vector<trajectory_msgs::msg::JointTrajectory_<std::allocator<void> >, std::allocator<trajectory_msgs::msg::JointTrajectory_<std::allocator<void> > > >",
+              "default": "{jt_vector}",
+              "description": "The un-blended input trajectories that were fed to BlendJointTrajectories."
+            }
+          ]
+        },
+        {
+          "id": "FilterABAJointTrajectory",
+          "node_type": "Action",
+          "subcategory": "Utility",
+          "description": "\n<p>\nTakes a JointTrajectory, detects ABA micro-reversals in joint space (A ~= C with direction flip),\nremoves the middle 'B' points, and optionally removes near-duplicates.\n</p>\n",
+          "ports": [
+            {
+              "name": "a_equals_c_eps",
+              "direction": "input",
+              "type": "double",
+              "default": "0.000500",
+              "description": "ABA detection: if ||A - C|| < this, treat as A ~= C."
+            },
+            {
+              "name": "aba_count",
+              "direction": "output",
+              "type": "int",
+              "default": "{aba_count}",
+              "description": "Number of ABA middle points removed."
+            },
+            {
+              "name": "corrected_joint_trajectory",
+              "direction": "output",
+              "type": "trajectory_msgs::msg::JointTrajectory_<std::allocator<void> >",
+              "default": "{corrected_joint_trajectory}",
+              "description": "Corrected JointTrajectory without retiming."
+            },
+            {
+              "name": "cos_thresh",
+              "direction": "input",
+              "type": "double",
+              "default": "-0.990000",
+              "description": "ABA detection: if cos(v1,v2) < this, treat as direction flip."
+            },
+            {
+              "name": "downsample_eps",
+              "direction": "input",
+              "type": "double",
+              "default": "0.000000",
+              "description": "Optional: remove points closer than this (joint-space norm). 0 disables."
+            },
+            {
+              "name": "joint_trajectory",
+              "direction": "input",
+              "type": "trajectory_msgs::msg::JointTrajectory_<std::allocator<void> >",
+              "default": "{joint_trajectory_msg}",
+              "description": "Input JointTrajectory to be checked and corrected."
+            },
+            {
+              "name": "min_step_eps",
+              "direction": "input",
+              "type": "double",
+              "default": "0.000000",
+              "description": "ABA detection: ignore steps smaller than this when computing cosine."
             }
           ]
         }
