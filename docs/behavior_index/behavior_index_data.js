@@ -1675,6 +1675,244 @@ window.BEHAVIOR_INDEX = {
       ]
     },
     {
+      "folder": "json_behaviors",
+      "summary": "Build, edit, read, send and receive JSON documents stored as blackboard strings.",
+      "behaviors": [
+        {
+          "id": "CreateJson",
+          "node_type": "Action",
+          "subcategory": "JSON",
+          "description": "\n                <p>\n                    Creates a JSON document on the blackboard. The document is stored as a string, so\n                    any port that takes a string can pass it on.\n                </p>\n                <p>\n                    With no <code>initial</code> value the document is an empty object <code>{}</code>.\n                    Otherwise <code>initial</code> is validated and copied, so a template such as\n                    <code>{\"robot\": \"arm_1\", \"status\": {}}</code> can be filled in later with\n                    <code>SetJsonField</code>. Fails if <code>initial</code> is not valid JSON; the\n                    message gives the line and column of the error.\n                </p>\n            ",
+          "ports": [
+            {
+              "name": "initial",
+              "direction": "input",
+              "type": "std::string",
+              "default": "{}",
+              "description": "JSON text to start from. Defaults to an empty object."
+            },
+            {
+              "name": "json",
+              "direction": "output",
+              "type": "std::string",
+              "default": "{json}",
+              "description": "The new JSON document, as compact JSON text."
+            }
+          ]
+        },
+        {
+          "id": "GetJsonField",
+          "node_type": "Action",
+          "subcategory": "JSON",
+          "description": "\n                <p>\n                    Reads one field of a JSON document. The field is addressed with a JSON Pointer path\n                    (RFC 6901), for example <code>/target/pose</code> or <code>/items/0</code>.\n                </p>\n                <p>\n                    A string, boolean or number keeps its type on the blackboard, so typed ports downstream\n                    (for example a <code>double</code> or <code>bool</code> port) can read it directly. An\n                    object, array or null comes out as JSON text, which other JSON Behaviors can take.\n                </p>\n                <p>\n                    Set <code>message_type</code> to get a ROS message instead, for example\n                    <code>geometry_msgs/msg/PoseStamped</code>. Numbers may be JSON numbers or numeric\n                    strings, so a pose written by <code>SetJsonField</code> reads back. Fails if the path\n                    does not exist or if the field does not match the requested type.\n                </p>\n            ",
+          "ports": [
+            {
+              "name": "json",
+              "direction": "input",
+              "type": "std::string",
+              "default": "{json}",
+              "description": "JSON document to read, as JSON text."
+            },
+            {
+              "name": "message_type",
+              "direction": "input",
+              "type": "std::string",
+              "default": "",
+              "description": "Optional ROS message type to convert the field to. Supported: geometry_msgs/msg/PoseStamped, geometry_msgs/msg/Pose, geometry_msgs/msg/Point, geometry_msgs/msg/Quaternion, geometry_msgs/msg/Vector3."
+            },
+            {
+              "name": "path",
+              "direction": "input",
+              "type": "std::string",
+              "default": null,
+              "description": "JSON Pointer (RFC 6901) of the field to read, for example /status/battery."
+            },
+            {
+              "name": "value",
+              "direction": "output",
+              "type": "BT::AnyTypeAllowed",
+              "default": "{value}",
+              "description": "The field's value."
+            }
+          ]
+        },
+        {
+          "id": "HasJsonField",
+          "node_type": "Condition",
+          "subcategory": "JSON",
+          "description": "\n                <p>\n                    Checks whether a JSON document has a field at a JSON Pointer path (RFC 6901). Returns\n                    SUCCESS if the field exists, also when its value is null, and FAILURE if it does not.\n                </p>\n                <p>\n                    Use it in a Fallback or a Sequence to branch on an optional field before reading it\n                    with <code>GetJsonField</code>. Invalid JSON or an invalid path also return FAILURE,\n                    and those cases log a message.\n                </p>\n            ",
+          "ports": [
+            {
+              "name": "json",
+              "direction": "input",
+              "type": "std::string",
+              "default": "{json}",
+              "description": "JSON document to check, as JSON text."
+            },
+            {
+              "name": "path",
+              "direction": "input",
+              "type": "std::string",
+              "default": null,
+              "description": "JSON Pointer (RFC 6901) of the field to look for."
+            }
+          ]
+        },
+        {
+          "id": "MergeJson",
+          "node_type": "Action",
+          "subcategory": "JSON",
+          "description": "\n                <p>\n                    Applies a JSON Merge Patch (RFC 7386) to a JSON document, to change several fields in\n                    one step.\n                </p>\n                <p>\n                    Objects in <code>patch</code> merge into <code>json</code> key by key, at every level.\n                    A key set to <code>null</code> in the patch is removed. Any other value, including an\n                    array, replaces the old value. For example, the patch\n                    <code>{\"status\": {\"state\": \"busy\"}, \"error\": null}</code> sets one nested field and\n                    removes <code>error</code>. Fails if either input is not valid JSON.\n                </p>\n            ",
+          "ports": [
+            {
+              "name": "json",
+              "direction": "inout",
+              "type": "std::string",
+              "default": "{json}",
+              "description": "JSON document to edit, as JSON text."
+            },
+            {
+              "name": "patch",
+              "direction": "input",
+              "type": "std::string",
+              "default": null,
+              "description": "JSON Merge Patch (RFC 7386) to apply, as JSON text."
+            }
+          ]
+        },
+        {
+          "id": "ReceiveJsonUdp",
+          "node_type": "Action",
+          "subcategory": "JSON",
+          "description": "\n                <p>\n                    Waits for a JSON document sent by another system as a UDP datagram, and outputs it as\n                    JSON text for <code>GetJsonField</code> and the other JSON Behaviors.\n                </p>\n                <p>\n                    The socket opens on the first tick and stays open until the Objective ends, so datagrams\n                    that arrive between runs are kept. Each run outputs the newest datagram and drops older\n                    ones, which suits status or command streams where only the latest value matters. If no\n                    datagram is waiting, the Behavior keeps running until one arrives, and fails after\n                    <code>timeout</code> seconds (0 checks once without waiting). A datagram that is not\n                    valid JSON fails the Behavior.\n                </p>\n                <p>\n                    Security: UDP is not an authenticated channel; any process that can reach the port can\n                    send to it. <code>bind_address</code> defaults to the loopback interface\n                    (<code>127.0.0.1</code>), which accepts datagrams from this computer only. Set it to the\n                    address of one network interface to accept datagrams from that network, and use\n                    <code>0.0.0.0</code> (all interfaces) only on a trusted network. Validate every field you\n                    read before you act on it.\n                </p>\n            ",
+          "ports": [
+            {
+              "name": "bind_address",
+              "direction": "input",
+              "type": "std::string",
+              "default": "127.0.0.1",
+              "description": "Local address to listen on. The default accepts datagrams from this computer only; 0.0.0.0 accepts them on every interface."
+            },
+            {
+              "name": "payload",
+              "direction": "output",
+              "type": "std::string",
+              "default": "{payload}",
+              "description": "The newest datagram received, as JSON text."
+            },
+            {
+              "name": "port",
+              "direction": "input",
+              "type": "int",
+              "default": null,
+              "description": "UDP port to listen on."
+            },
+            {
+              "name": "timeout",
+              "direction": "input",
+              "type": "double",
+              "default": "1.000000",
+              "description": "Seconds to wait for a datagram before failing. 0 does not wait."
+            }
+          ]
+        },
+        {
+          "id": "RemoveJsonField",
+          "node_type": "Action",
+          "subcategory": "JSON",
+          "description": "\n                <p>\n                    Removes one field of a JSON document, addressed with a JSON Pointer path (RFC 6901).\n                    Removing an array element shifts the later elements down by one.\n                </p>\n                <p>\n                    Succeeds without changing the document if the field does not exist. Fails on invalid\n                    JSON, an invalid path, or the empty path (the whole document cannot be removed).\n                </p>\n            ",
+          "ports": [
+            {
+              "name": "json",
+              "direction": "inout",
+              "type": "std::string",
+              "default": "{json}",
+              "description": "JSON document to edit, as JSON text."
+            },
+            {
+              "name": "path",
+              "direction": "input",
+              "type": "std::string",
+              "default": null,
+              "description": "JSON Pointer (RFC 6901) of the field to remove."
+            }
+          ]
+        },
+        {
+          "id": "SendJsonUdp",
+          "node_type": "Action",
+          "subcategory": "JSON",
+          "description": "\n                <p>\n                    Sends a JSON document to another system as one UDP datagram. Use it for frequent,\n                    small status messages where a lost message does no harm, for example a heartbeat to a\n                    dashboard.\n                </p>\n                <p>\n                    <code>host</code> is an IPv4 or IPv6 address or a host name. The payload must be valid\n                    JSON and fit in one datagram. UDP does not confirm delivery: SUCCESS means the datagram\n                    was sent, not that it arrived. Use <code>SendHttpRequest</code> when delivery matters.\n                </p>\n            ",
+          "ports": [
+            {
+              "name": "host",
+              "direction": "input",
+              "type": "std::string",
+              "default": "127.0.0.1",
+              "description": "Destination IPv4 or IPv6 address, or host name."
+            },
+            {
+              "name": "payload",
+              "direction": "input",
+              "type": "std::string",
+              "default": "{json}",
+              "description": "JSON document to send, as JSON text."
+            },
+            {
+              "name": "port",
+              "direction": "input",
+              "type": "int",
+              "default": null,
+              "description": "Destination UDP port."
+            }
+          ]
+        },
+        {
+          "id": "SetJsonField",
+          "node_type": "Action",
+          "subcategory": "JSON",
+          "description": "\n                <p>\n                    Adds or replaces one field of a JSON document. The field is addressed with a JSON\n                    Pointer path (RFC 6901): <code>/status/battery</code> is a nested key,\n                    <code>/items/0</code> is the first array element, <code>/items/-</code> appends to\n                    an array, <code>~1</code> stands for <code>/</code> and <code>~0</code> for\n                    <code>~</code> inside a key. The empty path replaces the whole document.\n                </p>\n                <p>\n                    <code>value</code> takes any type. Strings, booleans and numbers on the blackboard\n                    become the matching JSON type. ROS messages, such as a PoseStamped, are converted with\n                    the same JSON converters the blackboard view in the UI uses, so the result matches what\n                    the UI shows. A value typed directly into the port is a JSON string, unless\n                    <code>parse_value_as_json</code> is true; then it is parsed as JSON, so\n                    <code>42</code>, <code>true</code> or <code>{\"a\": 1}</code> keep their type.\n                </p>\n                <p>\n                    With <code>create_missing</code> true (the default), missing parent objects are created.\n                    Fails on invalid JSON, an invalid path, a parent that is a string, number or boolean,\n                    or a value whose C++ type has no JSON converter.\n                </p>\n            ",
+          "ports": [
+            {
+              "name": "create_missing",
+              "direction": "input",
+              "type": "bool",
+              "default": "true",
+              "description": "If true, create missing parent objects along the path."
+            },
+            {
+              "name": "json",
+              "direction": "inout",
+              "type": "std::string",
+              "default": "{json}",
+              "description": "JSON document to edit, as JSON text."
+            },
+            {
+              "name": "parse_value_as_json",
+              "direction": "input",
+              "type": "bool",
+              "default": "false",
+              "description": "If true, parse a string value as JSON instead of storing it as a JSON string."
+            },
+            {
+              "name": "path",
+              "direction": "input",
+              "type": "std::string",
+              "default": null,
+              "description": "JSON Pointer (RFC 6901) of the field to set, for example /status/battery."
+            },
+            {
+              "name": "value",
+              "direction": "input",
+              "type": "BT::AnyTypeAllowed",
+              "default": null,
+              "description": "Value to store. A blackboard entry of any type, or a literal typed into the port."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "folder": "mobile_base_behaviors",
       "summary": "Drive a differential mobile base from the MoveIt Pro jog commands.",
       "behaviors": [
@@ -2533,6 +2771,111 @@ window.BEHAVIOR_INDEX = {
               "type": "double",
               "default": "0.010000",
               "description": "VOXEL_GRID_DILATION voxel size (m)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "folder": "restful_behaviors",
+      "summary": "Send an HTTP request to a REST API and write its response to the blackboard.",
+      "behaviors": [
+        {
+          "id": "SendHttpRequest",
+          "node_type": "Action",
+          "subcategory": "REST",
+          "description": "\n                <p>\n                    Sends one HTTP request to a web service (a REST API) and outputs the response. Set\n                    <code>method</code> to <code>GET</code>, <code>POST</code>, <code>PUT</code>,\n                    <code>PATCH</code> or <code>DELETE</code>. Use it to read from or write to a system that\n                    does not use ROS, for example a fleet manager, a PLC gateway or a dashboard.\n                </p>\n                <p>\n                    <code>query_parameters</code> and <code>headers</code> are JSON objects written as text,\n                    for example <code>{\"id\": \"42\"}</code>. <code>body</code> is sent as it is, with\n                    <code>Content-Type</code> set from <code>content_type</code>. The response body is written\n                    to <code>response_body</code>, and the response headers to <code>response_headers</code>\n                    as a JSON object with lower-case names.\n                </p>\n                <p>\n                    A 2xx status code is SUCCESS. Any other status, a connection error or a\n                    <code>timeout</code> is FAILURE, and <code>error_message</code> says why. All outputs are\n                    written on every run; with no response, <code>status_code</code> is 0.\n                </p>\n                <p>\n                    The request runs in the background, so the rest of the tree keeps running, and halting\n                    the Behavior cancels it. Only <code>http://</code> and <code>https://</code> URLs are\n                    allowed. Use https when the request crosses an untrusted network, and keep\n                    <code>verify_tls</code> true unless the server is a trusted device with a self-signed\n                    certificate. Proxy settings come from the standard environment variables.\n                </p>\n            ",
+          "ports": [
+            {
+              "name": "body",
+              "direction": "input",
+              "type": "std::string",
+              "default": "",
+              "description": "Request body, sent as it is. Must be empty for GET."
+            },
+            {
+              "name": "content_type",
+              "direction": "input",
+              "type": "std::string",
+              "default": "application/json",
+              "description": "Content-Type of the body. Empty sends no Content-Type."
+            },
+            {
+              "name": "error_message",
+              "direction": "output",
+              "type": "std::string",
+              "default": "{error_message}",
+              "description": "Why the request failed; empty on SUCCESS."
+            },
+            {
+              "name": "follow_redirects",
+              "direction": "input",
+              "type": "bool",
+              "default": "false",
+              "description": "Follow 3xx redirects (at most 10)."
+            },
+            {
+              "name": "headers",
+              "direction": "input",
+              "type": "std::string",
+              "default": "",
+              "description": "Request headers as a JSON object, for example {\"Authorization\": \"Bearer abc\"}."
+            },
+            {
+              "name": "method",
+              "direction": "input",
+              "type": "std::string",
+              "default": "GET",
+              "description": "HTTP method: GET, POST, PUT, PATCH or DELETE."
+            },
+            {
+              "name": "query_parameters",
+              "direction": "input",
+              "type": "std::string",
+              "default": "",
+              "description": "Query parameters as a JSON object, for example {\"id\": \"42\"}. Empty for none."
+            },
+            {
+              "name": "response_body",
+              "direction": "output",
+              "type": "std::string",
+              "default": "{response_body}",
+              "description": "Body of the response."
+            },
+            {
+              "name": "response_headers",
+              "direction": "output",
+              "type": "std::string",
+              "default": "{response_headers}",
+              "description": "Response headers as a JSON object with lower-case names."
+            },
+            {
+              "name": "status_code",
+              "direction": "output",
+              "type": "int",
+              "default": "{status_code}",
+              "description": "HTTP status code of the response; 0 if none."
+            },
+            {
+              "name": "timeout",
+              "direction": "input",
+              "type": "double",
+              "default": "10.000000",
+              "description": "Seconds to wait for the whole request before failing."
+            },
+            {
+              "name": "url",
+              "direction": "input",
+              "type": "std::string",
+              "default": null,
+              "description": "URL of the request, for example http://192.168.1.10:8080/api/jobs."
+            },
+            {
+              "name": "verify_tls",
+              "direction": "input",
+              "type": "bool",
+              "default": "true",
+              "description": "Check the server's https certificate. Keep true on untrusted networks."
             }
           ]
         }
