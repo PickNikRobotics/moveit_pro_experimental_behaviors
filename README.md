@@ -28,6 +28,9 @@ To use all packages, clone this repository under `src/`; colcon discovers the pa
 | --- | ---: | --- |
 | [blackboard_behaviors](src/blackboard_behaviors/README.md) | 2 | Read and write blackboard entries whose key is computed at run time. |
 | [control_interface_behaviors](src/control_interface_behaviors/README.md) | 6 | Build, read and publish ros2_control interface values, such as GPIO commands and states. |
+| [grasping_behaviors](src/grasping_behaviors/README.md) | 4 | Filter graspable objects, read their shape, label the pick direction and make grasp candidates. |
+| [image_behaviors](src/image_behaviors/README.md) | 5 | Work with 2D masks and images: find points in masks, pick the best mask, draw points, save depth images. |
+| [joint_state_behaviors](src/joint_state_behaviors/README.md) | 8 | Read and edit joint values in JointState, RobotJointState and RobotState messages. |
 | [robot_model_behaviors](src/robot_model_behaviors/README.md) | 2 | Query the loaded robot model: joint limits and forward kinematics of a trajectory. |
 | [ros_messaging_behaviors](src/ros_messaging_behaviors/README.md) | 1 | Wait for a ROS message on a topic and copy it to the blackboard. |
 | [yaml_behaviors](src/yaml_behaviors/README.md) | 2 | Change values and lists in a YAML file on disk, safely and atomically. |
