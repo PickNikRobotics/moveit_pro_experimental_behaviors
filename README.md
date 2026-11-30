@@ -35,6 +35,7 @@ To use all packages, clone this repository under `src/`; colcon discovers the pa
 | [point_cloud_behaviors](src/point_cloud_behaviors/README.md) | 10 | Filter, count, mirror, crop, load and reconstruct point clouds, and find the closest point to a pose. |
 | [robot_model_behaviors](src/robot_model_behaviors/README.md) | 2 | Query the loaded robot model: joint limits and forward kinematics of a trajectory. |
 | [ros_messaging_behaviors](src/ros_messaging_behaviors/README.md) | 5 | Wait for a ROS message on a topic and copy it to the blackboard, publish a message on a topic, or keep topics subscribed. |
+| [visualization_behaviors](src/visualization_behaviors/README.md) | 3 | Publish, modify and delete visualization markers. |
 | [yaml_behaviors](src/yaml_behaviors/README.md) | 7 | Read, change and save values, lists, paths and poses in YAML files on disk. |
 
 Find IDs and ports in the [combined offline behavior index](docs/behavior_index/index.html), or in each
