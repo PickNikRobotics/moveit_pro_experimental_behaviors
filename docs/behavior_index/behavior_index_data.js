@@ -246,6 +246,477 @@ window.BEHAVIOR_INDEX = {
       ]
     },
     {
+      "folder": "geometry_behaviors",
+      "summary": "Pose, axis and box math: orient, rotate, grid and test poses against boxes.",
+      "behaviors": [
+        {
+          "id": "CheckBoundingBoxInBounds",
+          "node_type": "Action",
+          "subcategory": "",
+          "description": "Checks if a bounding box is within specified world-frame min/max bounds. Returns FAILURE if any dimension exceeds, otherwise returns SUCCESS.",
+          "ports": [
+            {
+              "name": "box_center_pose",
+              "direction": "input",
+              "type": "geometry_msgs::msg::PoseStamped_<std::allocator<void> >",
+              "default": null,
+              "description": "Center pose of the bounding box"
+            },
+            {
+              "name": "box_dimensions",
+              "direction": "input",
+              "type": "std::vector<double, std::allocator<double> >",
+              "default": null,
+              "description": "Dimensions [x, y, z] of the bounding box in meters"
+            },
+            {
+              "name": "max_point",
+              "direction": "input",
+              "type": "std::vector<double, std::allocator<double> >",
+              "default": null,
+              "description": "Maximum boundary point [x, y, z] in world frame"
+            },
+            {
+              "name": "max_volume_center_pose",
+              "direction": "output",
+              "type": "geometry_msgs::msg::PoseStamped_<std::allocator<void> >",
+              "default": null,
+              "description": "Center pose of allowed volume for visualization"
+            },
+            {
+              "name": "max_volume_dimensions",
+              "direction": "output",
+              "type": "std::vector<double, std::allocator<double> >",
+              "default": null,
+              "description": "Dimensions of allowed volume for visualization"
+            },
+            {
+              "name": "min_point",
+              "direction": "input",
+              "type": "std::vector<double, std::allocator<double> >",
+              "default": null,
+              "description": "Minimum boundary point [x, y, z] in world frame"
+            }
+          ]
+        },
+        {
+          "id": "ComputeCameraPoseFromTag",
+          "node_type": "Action",
+          "subcategory": "Calibration",
+          "description": "\n    <p>Computes a camera's world-frame pose from a shared AprilTag observed by two cameras.</p>\n    <p>Given the tag pose in world frame (from a camera with known TF, e.g. wrist camera)\n       and the tag pose in the target camera's optical frame, computes:\n       T_world_camera = T_world_tag * T_camera_tag^{-1}</p>\n    <p>The output is the optical frame pose in world. Use the optical-to-link offset\n       to get the camera link pose if needed.</p>\n",
+          "ports": [
+            {
+              "name": "camera_pose_world",
+              "direction": "output",
+              "type": "geometry_msgs::msg::PoseStamped_<std::allocator<void> >",
+              "default": "{camera_pose_world}",
+              "description": "Target camera optical frame pose in world frame"
+            },
+            {
+              "name": "tag_pose_camera",
+              "direction": "input",
+              "type": "geometry_msgs::msg::PoseStamped_<std::allocator<void> >",
+              "default": null,
+              "description": "Tag pose in target camera's optical frame (from scene camera detection, NOT transformed)"
+            },
+            {
+              "name": "tag_pose_world",
+              "direction": "input",
+              "type": "geometry_msgs::msg::PoseStamped_<std::allocator<void> >",
+              "default": null,
+              "description": "Tag pose in world frame (from wrist camera detection + TransformPoseFrame)"
+            }
+          ]
+        },
+        {
+          "id": "ComputeRelativeAxisDot",
+          "node_type": "Action",
+          "subcategory": "Utility",
+          "description": "Computes |dot(axis_a, axis_b)| where each axis is the named body-frame axis of its pose, expressed in a common frame. Use to discriminate parallel-vs-perpendicular alignment between two poses without caring about sign.",
+          "ports": [
+            {
+              "name": "abs_dot",
+              "direction": "output",
+              "type": "double",
+              "default": "{abs_dot}",
+              "description": "Absolute value of the dot product of the two chosen axes, expressed in a common frame. 1.0 = parallel (any sign), 0.0 = perpendicular."
+            },
+            {
+              "name": "axis_a",
+              "direction": "input",
+              "type": "std::string",
+              "default": "{axis_a}",
+              "description": "Body-frame axis of pose_a (+X/-X/+Y/-Y/+Z/-Z; X/Y/Z = +X/+Y/+Z)."
+            },
+            {
+              "name": "axis_b",
+              "direction": "input",
+              "type": "std::string",
+              "default": "{axis_b}",
+              "description": "Body-frame axis of pose_b (same alphabet as axis_a)."
+            },
+            {
+              "name": "pose_a",
+              "direction": "input",
+              "type": "geometry_msgs::msg::PoseStamped_<std::allocator<void> >",
+              "default": "{pose_a}",
+              "description": "First pose."
+            },
+            {
+              "name": "pose_b",
+              "direction": "input",
+              "type": "geometry_msgs::msg::PoseStamped_<std::allocator<void> >",
+              "default": "{pose_b}",
+              "description": "Second pose."
+            }
+          ]
+        },
+        {
+          "id": "CreatePoseStampedGrid",
+          "node_type": "Action",
+          "subcategory": "",
+          "description": "\n    <p>Creates a 3D grid of PoseStamped messages from a single input pose.</p>\n    <p>Offsets are applied in the local frame of the input pose. Rotations are incremental per step along each axis, in degrees.</p>\n",
+          "ports": [
+            {
+              "name": "offset_x",
+              "direction": "input",
+              "type": "double",
+              "default": "0.000000",
+              "description": "Spacing between copies along local X (meters)"
+            },
+            {
+              "name": "offset_y",
+              "direction": "input",
+              "type": "double",
+              "default": "0.000000",
+              "description": "Spacing between copies along local Y (meters)"
+            },
+            {
+              "name": "offset_z",
+              "direction": "input",
+              "type": "double",
+              "default": "0.000000",
+              "description": "Spacing between copies along local Z (meters)"
+            },
+            {
+              "name": "pose",
+              "direction": "input",
+              "type": "geometry_msgs::msg::PoseStamped_<std::allocator<void> >",
+              "default": null,
+              "description": "Base pose to replicate"
+            },
+            {
+              "name": "poses",
+              "direction": "output",
+              "type": "std::vector<geometry_msgs::msg::PoseStamped_<std::allocator<void> >, std::allocator<geometry_msgs::msg::PoseStamped_<std::allocator<void> > > >",
+              "default": null,
+              "description": "Generated grid of poses"
+            },
+            {
+              "name": "repeat_x",
+              "direction": "input",
+              "type": "int",
+              "default": "0",
+              "description": "Number of additional copies along local X"
+            },
+            {
+              "name": "repeat_y",
+              "direction": "input",
+              "type": "int",
+              "default": "0",
+              "description": "Number of additional copies along local Y"
+            },
+            {
+              "name": "repeat_z",
+              "direction": "input",
+              "type": "int",
+              "default": "0",
+              "description": "Number of additional copies along local Z"
+            },
+            {
+              "name": "rotate_x",
+              "direction": "input",
+              "type": "double",
+              "default": "0.000000",
+              "description": "Incremental rotation per X step (degrees)"
+            },
+            {
+              "name": "rotate_y",
+              "direction": "input",
+              "type": "double",
+              "default": "0.000000",
+              "description": "Incremental rotation per Y step (degrees)"
+            },
+            {
+              "name": "rotate_z",
+              "direction": "input",
+              "type": "double",
+              "default": "0.000000",
+              "description": "Incremental rotation per Z step (degrees)"
+            }
+          ]
+        },
+        {
+          "id": "ExpressWorldVectorInLinkFrame",
+          "node_type": "Action",
+          "subcategory": "Math",
+          "description": "\n    <p>\n        Re-expresses a 3D vector given in world frame as the equivalent vector in a link's\n        local frame, using that link's current world orientation.\n    </p>\n    <p>\n        Math: <code>local = q_link^{-1} * world</code>, where <code>q_link</code> is the\n        link's orientation in world (e.g. the <code>orientation_xyzw</code> output of\n        ExtractPoseOrientation applied to the link's TF). This is a pure rotation; no\n        translation is involved.\n    </p>\n    <p>\n        Primary use case: feeding a <i>world</i>-frame velocity intent (e.g. \"descend in\n        world -Z\") to behaviors like CreateStampedTwist whose downstream consumer\n        (velocity_force_controller via PublishVelocityForceCommand) interprets the twist's\n        linear vector in the controller's own EE frame regardless of the TwistStamped's\n        <code>header.frame_id</code>. Compute the per-cycle conversion here, then pass the\n        result as <code>linear_velocity_xyz</code> to a CreateStampedTwist whose\n        <code>reference_frame</code> matches the link.\n    </p>\n    <p>\n        Both vectors are <code>std::vector&lt;double&gt;</code> of length 3 (x;y;z),\n        matching CreateStampedTwist's port type. The orientation is xyzw.\n    </p>\n",
+          "ports": [
+            {
+              "name": "link_orientation_xyzw",
+              "direction": "input",
+              "type": "std::vector<double, std::allocator<double> >",
+              "default": "{link_orientation_xyzw}",
+              "description": "Quaternion (x;y;z;w) representing the link's orientation in world. Must be the orientation of the same frame the result is being expressed in."
+            },
+            {
+              "name": "local_vector_xyz",
+              "direction": "output",
+              "type": "std::vector<double, std::allocator<double> >",
+              "default": "{local_vector_xyz}",
+              "description": "3D vector (x;y;z) — the same physical vector as the input, but expressed in the link's local frame."
+            },
+            {
+              "name": "world_vector_xyz",
+              "direction": "input",
+              "type": "std::vector<double, std::allocator<double> >",
+              "default": "{world_vector_xyz}",
+              "description": "3D vector (x;y;z) expressed in world frame. The translation/length is preserved; only the rotation changes."
+            }
+          ]
+        },
+        {
+          "id": "GenerateAxisRotatedCandidates",
+          "node_type": "Action",
+          "subcategory": "Utility",
+          "description": "Generates a list of pose candidates from a single input pose, each rotated by a different angle around the input pose's body-frame rotation_axis. Useful for trying yaw / twist variations of a base grasp pose under a Fallback / ForEachUntilSuccess.",
+          "ports": [
+            {
+              "name": "angles_deg",
+              "direction": "input",
+              "type": "std::string",
+              "default": "{angles_deg}",
+              "description": "Semicolon-separated list of rotation angles in degrees, e.g. \"45;-45;90;-90\". Each angle produces one candidate, in list order."
+            },
+            {
+              "name": "candidates",
+              "direction": "output",
+              "type": "std::vector<geometry_msgs::msg::PoseStamped_<std::allocator<void> >, std::allocator<geometry_msgs::msg::PoseStamped_<std::allocator<void> > > >",
+              "default": "{candidates}",
+              "description": "Vector of candidate poses (input_pose with each angle applied around rotation_axis)."
+            },
+            {
+              "name": "input_pose",
+              "direction": "input",
+              "type": "geometry_msgs::msg::PoseStamped_<std::allocator<void> >",
+              "default": "{input_pose}",
+              "description": "Base pose. Each output candidate is this pose rotated about its own body-frame rotation_axis by one of the supplied angles. Position and frame_id are unchanged."
+            },
+            {
+              "name": "rotation_axis",
+              "direction": "input",
+              "type": "std::string",
+              "default": "{rotation_axis}",
+              "description": "Body-frame axis of input_pose to rotate around (+X/-X/+Y/-Y/+Z/-Z; X/Y/Z = +X/+Y/+Z)."
+            }
+          ]
+        },
+        {
+          "id": "GetBoundingBoxFacePose",
+          "node_type": "Action",
+          "subcategory": "",
+          "description": "Computes a PoseStamped at the center of one face of an oriented bounding box, optionally offset outward along the face normal.",
+          "ports": [
+            {
+              "name": "box_center_pose",
+              "direction": "input",
+              "type": "geometry_msgs::msg::PoseStamped_<std::allocator<void> >",
+              "default": null,
+              "description": "Center pose of the bounding box."
+            },
+            {
+              "name": "box_dimensions",
+              "direction": "input",
+              "type": "std::vector<double, std::allocator<double> >",
+              "default": null,
+              "description": "Dimensions [length, width, height] of the bounding box in meters."
+            },
+            {
+              "name": "face",
+              "direction": "input",
+              "type": "std::string",
+              "default": "+x",
+              "description": "Signed axis selecting the face in the box's local frame. One of \"+x\", \"-x\", \"+y\", \"-y\", \"+z\", \"-z\"."
+            },
+            {
+              "name": "face_pose",
+              "direction": "output",
+              "type": "geometry_msgs::msg::PoseStamped_<std::allocator<void> >",
+              "default": null,
+              "description": "Face-center pose (orientation = box orientation, header copied from box_center_pose)."
+            },
+            {
+              "name": "face_position_x",
+              "direction": "output",
+              "type": "double",
+              "default": null,
+              "description": "Face X coordinate in the input pose's frame."
+            },
+            {
+              "name": "face_position_y",
+              "direction": "output",
+              "type": "double",
+              "default": null,
+              "description": "Face Y coordinate in the input pose's frame."
+            },
+            {
+              "name": "face_position_z",
+              "direction": "output",
+              "type": "double",
+              "default": null,
+              "description": "Face Z coordinate in the input pose's frame."
+            },
+            {
+              "name": "offset",
+              "direction": "input",
+              "type": "double",
+              "default": "0.000000",
+              "description": "Additional outward distance along the face normal, in meters. Positive = outside the box; negative = toward the box center."
+            }
+          ]
+        },
+        {
+          "id": "IsPoseInBox",
+          "node_type": "Action",
+          "subcategory": "Utility",
+          "description": "Calculates if a pose is inside a box.",
+          "ports": [
+            {
+              "name": "box_centroid_pose",
+              "direction": "input",
+              "type": "geometry_msgs::msg::PoseStamped_<std::allocator<void> >",
+              "default": "{box_centroid_pose}",
+              "description": "The box to check that the pose is in."
+            },
+            {
+              "name": "box_size",
+              "direction": "input",
+              "type": "std::vector<double, std::allocator<double> >",
+              "default": "{box_size}",
+              "description": "The X, Y, and Z dimensions of the region of interest."
+            },
+            {
+              "name": "is_pose_in_box",
+              "direction": "output",
+              "type": "bool",
+              "default": "{is_pose_in_box}",
+              "description": "Is the pose inside of the box?"
+            },
+            {
+              "name": "pose",
+              "direction": "input",
+              "type": "geometry_msgs::msg::PoseStamped_<std::allocator<void> >",
+              "default": "{pose}",
+              "description": "The pose to check."
+            }
+          ]
+        },
+        {
+          "id": "OrientPoseAxisToReferenceAxis",
+          "node_type": "Action",
+          "subcategory": "Utility",
+          "description": "Reorients a pose by the minimal rotation that aligns one of its body axes with a chosen body axis of a reference pose. Position is unchanged. Optionally allows ± flip on the target axis so the output aligns to whichever sign requires less rotation.",
+          "ports": [
+            {
+              "name": "allow_axis_flip",
+              "direction": "input",
+              "type": "bool",
+              "default": "true",
+              "description": "If true (default), align to ±target_axis whichever requires the smaller rotation. If false, align strictly to the signed target_axis."
+            },
+            {
+              "name": "axis_to_orient",
+              "direction": "input",
+              "type": "std::string",
+              "default": "{axis_to_orient}",
+              "description": "Body-frame axis of pose_to_orient to align (+X/-X/+Y/-Y/+Z/-Z; X/Y/Z are aliases for +X/+Y/+Z)."
+            },
+            {
+              "name": "pose_to_orient",
+              "direction": "input",
+              "type": "geometry_msgs::msg::PoseStamped_<std::allocator<void> >",
+              "default": "{pose_to_orient}",
+              "description": "The pose to orient."
+            },
+            {
+              "name": "reference_pose",
+              "direction": "input",
+              "type": "geometry_msgs::msg::PoseStamped_<std::allocator<void> >",
+              "default": "{reference_pose}",
+              "description": "The reference pose to orient to."
+            },
+            {
+              "name": "reoriented_pose",
+              "direction": "output",
+              "type": "geometry_msgs::msg::PoseStamped_<std::allocator<void> >",
+              "default": "{reoriented_pose}",
+              "description": "The reoriented pose"
+            },
+            {
+              "name": "target_axis",
+              "direction": "input",
+              "type": "std::string",
+              "default": "{target_axis}",
+              "description": "Body-frame axis of reference_pose to align onto (same alphabet as axis_to_orient)."
+            }
+          ]
+        },
+        {
+          "id": "OrientPosePlaneToReferencePlane",
+          "node_type": "Action",
+          "subcategory": "Utility",
+          "description": "Reorients a pose through a minimal rotation so that a given plane is parallel to a reference plane.",
+          "ports": [
+            {
+              "name": "plane_to_orient",
+              "direction": "input",
+              "type": "std::string",
+              "default": "{plane_to_orient}",
+              "description": "The plane we want to orient."
+            },
+            {
+              "name": "pose_to_orient",
+              "direction": "input",
+              "type": "geometry_msgs::msg::PoseStamped_<std::allocator<void> >",
+              "default": "{pose_to_orient}",
+              "description": "The pose to orient."
+            },
+            {
+              "name": "reference_pose",
+              "direction": "input",
+              "type": "geometry_msgs::msg::PoseStamped_<std::allocator<void> >",
+              "default": "{reference_pose}",
+              "description": "The reference pose to orient to."
+            },
+            {
+              "name": "reoriented_pose",
+              "direction": "output",
+              "type": "geometry_msgs::msg::PoseStamped_<std::allocator<void> >",
+              "default": "{reoriented_pose}",
+              "description": "The reoriented pose"
+            },
+            {
+              "name": "target_plane",
+              "direction": "input",
+              "type": "std::string",
+              "default": "{target_plane}",
+              "description": "The plane we want to orient to."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "folder": "grasping_behaviors",
       "summary": "Filter graspable objects, read their shape, label the pick direction, and make grasp and place candidates.",
       "behaviors": [
@@ -1090,6 +1561,314 @@ window.BEHAVIOR_INDEX = {
       ]
     },
     {
+      "folder": "planning_scene_behaviors",
+      "summary": "Edit planning scene messages and octomaps, add colored objects, and check a joint state for collision.",
+      "behaviors": [
+        {
+          "id": "AddColoredVirtualObjectToPlanningScene",
+          "node_type": "Action",
+          "subcategory": "Planning Scene",
+          "description": "\n<p>\n  Add a <code>moveit_msgs/CollisionObject</code> to the planning scene as a \"virtual\" obstacle\n  with the specified RGBA color, in a single <code>/apply_planning_scene</code> call.\n</p>\n<p>\n  Replaces the\n  <code>Convert CollisionObject To GraspableObject</code> &rarr;\n  <code>UnpackGraspableObjectMessage</code> &rarr;\n  <code>CreateColorRGBAMessage</code> &rarr;\n  <code>CreateObjectColorMessage</code> &rarr;\n  <code>CreateGraspableObjectMessage</code> &rarr;\n  <code>AddVirtualObjectToPlanningScene</code>\n  six-step chain that's otherwise required to add a colored virtual obstacle.\n</p>\n<p>\n  Mirrors the \"virtual_\" id-prefix and allowed-collision-matrix conventions of MoveIt Pro's\n  <code>AddVirtualObjectToPlanningScene</code>: forbids collisions with all non-virtual objects,\n  allows collisions with all other virtual objects. Requires a fresh\n  <code>planning_scene_msg</code>, typically produced by a preceding\n  <code>GetCurrentPlanningScene</code> call.\n</p>\n",
+          "ports": [
+            {
+              "name": "a",
+              "direction": "input",
+              "type": "double",
+              "default": "0.900000",
+              "description": "Alpha channel, 0-1. Defaults to 0.9."
+            },
+            {
+              "name": "b",
+              "direction": "input",
+              "type": "double",
+              "default": "1.000000",
+              "description": "Blue channel, 0-1. Defaults to 1.0 (white)."
+            },
+            {
+              "name": "collision_object",
+              "direction": "input",
+              "type": "moveit_msgs::msg::CollisionObject_<std::allocator<void> >",
+              "default": "{collision_object}",
+              "description": "CollisionObject to add to the planning scene as a virtual obstacle. Its `id` field is prefixed with \"virtual_\" inside this behavior if not already."
+            },
+            {
+              "name": "g",
+              "direction": "input",
+              "type": "double",
+              "default": "1.000000",
+              "description": "Green channel, 0-1. Defaults to 1.0 (white)."
+            },
+            {
+              "name": "planning_scene_msg",
+              "direction": "input",
+              "type": "moveit_msgs::msg::PlanningScene_<std::allocator<void> >",
+              "default": "{planning_scene}",
+              "description": "Snapshot of the current planning scene to diff against. Typically produced by an immediately preceding GetCurrentPlanningScene call."
+            },
+            {
+              "name": "r",
+              "direction": "input",
+              "type": "double",
+              "default": "1.000000",
+              "description": "Red channel, 0-1. Defaults to 1.0 (white)."
+            }
+          ]
+        },
+        {
+          "id": "AddRobotJointStateToPlanningSceneMsg",
+          "node_type": "Action",
+          "subcategory": "Planning Scene",
+          "description": "Updates a planning scene message with robot joint state values",
+          "ports": [
+            {
+              "name": "input_planning_scene",
+              "direction": "input",
+              "type": "moveit_msgs::msg::PlanningScene_<std::allocator<void> >",
+              "default": null,
+              "description": "Input planning scene message"
+            },
+            {
+              "name": "output_planning_scene",
+              "direction": "output",
+              "type": "moveit_msgs::msg::PlanningScene_<std::allocator<void> >",
+              "default": null,
+              "description": "Output planning scene with updated robot state"
+            },
+            {
+              "name": "robot_joint_state",
+              "direction": "input",
+              "type": "moveit_msgs::msg::RobotState_<std::allocator<void> >",
+              "default": null,
+              "description": "Robot joint state to add to planning scene"
+            }
+          ]
+        },
+        {
+          "id": "ApplyPlanningSceneDiff",
+          "node_type": "Action",
+          "subcategory": "Planning Scene",
+          "description": "Applies a planning scene diff to MoveIt via the /apply_planning_scene service. Use this after InflateOctomap to push the inflated octomap into the planning scene.",
+          "ports": [
+            {
+              "name": "apply_planning_scene_service",
+              "direction": "input",
+              "type": "std::string",
+              "default": "/apply_planning_scene",
+              "description": "Name of the service advertised by the MoveIt2 ApplyPlanningScene MoveGroup capability."
+            },
+            {
+              "name": "planning_scene",
+              "direction": "input",
+              "type": "moveit_msgs::msg::PlanningScene_<std::allocator<void> >",
+              "default": "{inflated_scene}",
+              "description": "Planning scene diff to apply (e.g. output of InflateOctomap)."
+            }
+          ]
+        },
+        {
+          "id": "GenerateShapeUrdf",
+          "node_type": "Action",
+          "subcategory": "Planning Scene",
+          "description": "\n    <p>\n        Generates a URDF string for a primitive shape (box, sphere, or cylinder)\n        from a shape type and dimension parameters.\n    </p>\n    <p>\n        Dimension requirements per shape type:\n        <ul>\n            <li><b>box</b>: [width, height, depth] (3 values in meters)</li>\n            <li><b>sphere</b>: [radius] (1 value in meters)</li>\n            <li><b>cylinder</b>: [radius, height] (2 values in meters)</li>\n        </ul>\n    </p>\n",
+          "ports": [
+            {
+              "name": "dimensions",
+              "direction": "input",
+              "type": "std::vector<double, std::allocator<double> >",
+              "default": "{dimensions}",
+              "description": "Dimensions for the shape in meters. Box requires 3 values [width;height;depth], sphere requires 1 value [radius], cylinder requires 2 values [radius;height]."
+            },
+            {
+              "name": "grasp_pose",
+              "direction": "input",
+              "type": "geometry_msgs::msg::PoseStamped_<std::allocator<void> >",
+              "default": "",
+              "description": "Grasp_link pose in world frame at pick time. Used with object_pose to auto-compute orientation."
+            },
+            {
+              "name": "object_name",
+              "direction": "input",
+              "type": "std::string",
+              "default": "generated_object",
+              "description": "Name used for the robot and link elements in the URDF."
+            },
+            {
+              "name": "object_pose",
+              "direction": "input",
+              "type": "geometry_msgs::msg::PoseStamped_<std::allocator<void> >",
+              "default": "",
+              "description": "Object pose in world frame. Used with grasp_pose to auto-compute orientation."
+            },
+            {
+              "name": "origin_offset_z",
+              "direction": "input",
+              "type": "double",
+              "default": "0.000000",
+              "description": "Z offset for the collision origin."
+            },
+            {
+              "name": "origin_rpy",
+              "direction": "input",
+              "type": "std::vector<double, std::allocator<double> >",
+              "default": "",
+              "description": "Roll, pitch, yaw (radians) for the collision origin orientation. If empty, computed from object_pose and grasp_pose if provided."
+            },
+            {
+              "name": "output_file_path",
+              "direction": "output",
+              "type": "std::string",
+              "default": "{generated_urdf_path}",
+              "description": "The file path the URDF was written to."
+            },
+            {
+              "name": "shape_type",
+              "direction": "input",
+              "type": "std::string",
+              "default": "{shape_type}",
+              "description": "Shape type to generate: 'box', 'sphere', or 'cylinder'."
+            },
+            {
+              "name": "urdf_file_path",
+              "direction": "input",
+              "type": "std::string",
+              "default": "/tmp/generated_collision.urdf",
+              "description": "File path to write the URDF to."
+            },
+            {
+              "name": "urdf_string",
+              "direction": "output",
+              "type": "std::string",
+              "default": "{urdf_string}",
+              "description": "The generated URDF XML string."
+            }
+          ]
+        },
+        {
+          "id": "GetAttachedCollisionObjectPoseStamped",
+          "node_type": "Action",
+          "subcategory": "Perception - Planning Scene",
+          "description": "Gets the pose of an attached collision object.",
+          "ports": [
+            {
+              "name": "collision_object_name",
+              "direction": "input",
+              "type": "std::string",
+              "default": "{collision_object_name}",
+              "description": "The name of the CollisionObject to get pose of"
+            },
+            {
+              "name": "planning_scene",
+              "direction": "input",
+              "type": "moveit_msgs::msg::PlanningScene_<std::allocator<void> >",
+              "default": "{planning_scene}",
+              "description": "A planning scene"
+            },
+            {
+              "name": "pose_stamped",
+              "direction": "output",
+              "type": "geometry_msgs::msg::PoseStamped_<std::allocator<void> >",
+              "default": "{pose_stamped}",
+              "description": "The pose of the attached collision object."
+            }
+          ]
+        },
+        {
+          "id": "GetPlanningSceneACMOnly",
+          "node_type": "Action",
+          "subcategory": "Perception - Planning Scene",
+          "description": "\n                <p>\n                    Fetches only the allowed collision matrix component of the current planning scene via the\n                    /get_planning_scene service, skipping the octomap, world object geometry, and robot state\n                    entirely. Much faster than GetCurrentPlanningScene when the result will only be used as input to\n                    SetCollisionsBetweenObjects or SetCollisionsBetweenObjectsInPlanningScene.\n                </p>\n                <p>\n                    Do not use this ahead of motion planning: the returned planning scene does not contain the\n                    octomap or world object geometry.\n                </p>\n            ",
+          "ports": [
+            {
+              "name": "get_planning_scene_service",
+              "direction": "input",
+              "type": "std::string",
+              "default": "/get_planning_scene",
+              "description": "Name of the service advertised by the MoveIt2 GetPlanningScene MoveGroup capability."
+            },
+            {
+              "name": "planning_scene_msg",
+              "direction": "output",
+              "type": "moveit_msgs::msg::PlanningScene_<std::allocator<void> >",
+              "default": "{planning_scene}",
+              "description": "The current planning scene, containing only the allowed_collision_matrix field."
+            }
+          ]
+        },
+        {
+          "id": "InflateOctomap",
+          "node_type": "Action",
+          "subcategory": "Planning Scene",
+          "description": "Inflates the occupied voxels in the planning scene's octomap by a given radius.",
+          "ports": [
+            {
+              "name": "inflated_scene",
+              "direction": "output",
+              "type": "moveit_msgs::msg::PlanningScene_<std::allocator<void> >",
+              "default": "{inflated_scene}",
+              "description": "Planning scene with the inflated octomap."
+            },
+            {
+              "name": "inflation_radius",
+              "direction": "input",
+              "type": "double",
+              "default": "0.050000",
+              "description": "Radius (meters) by which to inflate occupied voxels."
+            },
+            {
+              "name": "planning_scene",
+              "direction": "input",
+              "type": "moveit_msgs::msg::PlanningScene_<std::allocator<void> >",
+              "default": "{planning_scene}",
+              "description": "Input planning scene containing the octomap to inflate."
+            }
+          ]
+        },
+        {
+          "id": "IsJointStateInCollision",
+          "node_type": "Action",
+          "subcategory": "Utility",
+          "description": "Fails if an arm joint state plus a candidate EOAT joint configuration is in collision within a given planning scene; succeeds otherwise.",
+          "ports": [
+            {
+              "name": "colliding_contacts",
+              "direction": "output",
+              "type": "std::vector<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::allocator<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > > >",
+              "default": "{colliding_contacts}",
+              "description": "Human-readable 'nameA <-> nameB' pairs for each colliding link/object pair."
+            },
+            {
+              "name": "eoat_joint_names",
+              "direction": "input",
+              "type": "std::vector<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::allocator<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > > >",
+              "default": "{eoat_joint_names}",
+              "description": "Names of the EOAT joints to set before checking."
+            },
+            {
+              "name": "eoat_joint_positions",
+              "direction": "input",
+              "type": "std::vector<double, std::allocator<double> >",
+              "default": "{eoat_joint_positions}",
+              "description": "Positions of the EOAT joints to set before checking, same order as eoat_joint_names."
+            },
+            {
+              "name": "joint_state",
+              "direction": "input",
+              "type": "sensor_msgs::msg::JointState_<std::allocator<void> >",
+              "default": "{joint_state}",
+              "description": "The arm joint state to check."
+            },
+            {
+              "name": "planning_scene_msg",
+              "direction": "input",
+              "type": "moveit_msgs::msg::PlanningScene_<std::allocator<void> >",
+              "default": "{planning_scene_msg}",
+              "description": "The planning scene providing the world and allowed collision matrix. Its robot state is overwritten by joint_state and the EOAT joint values before checking."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "folder": "point_cloud_behaviors",
       "summary": "Filter, count, mirror, crop, load and reconstruct point clouds, and find the closest point to a pose.",
       "behaviors": [
@@ -1728,7 +2507,7 @@ window.BEHAVIOR_INDEX = {
     },
     {
       "folder": "yaml_behaviors",
-      "summary": "Change values and lists in a YAML file on disk, safely and atomically.",
+      "summary": "Read, change and save values, lists, paths and poses in YAML files on disk.",
       "behaviors": [
         {
           "id": "AppendYamlListItem",
@@ -1784,6 +2563,249 @@ window.BEHAVIOR_INDEX = {
               "type": "std::string",
               "default": null,
               "description": "Value to append. Parsed as YAML, so scalars and inline maps (`{ key: val, ... }`) both work through the same string port."
+            }
+          ]
+        },
+        {
+          "id": "ReadYamlList",
+          "node_type": "Action",
+          "subcategory": "YAML Operations",
+          "description": "Reads a list from a YAML file as a vector of strings using nested keys",
+          "ports": [
+            {
+              "name": "case_sensitive",
+              "direction": "input",
+              "type": "bool",
+              "default": "true",
+              "description": "Match YAML keys exactly (default). Set false to ignore case."
+            },
+            {
+              "name": "key1",
+              "direction": "input",
+              "type": "std::string",
+              "default": null,
+              "description": "First key to traverse YAML structure (mandatory)"
+            },
+            {
+              "name": "key2",
+              "direction": "input",
+              "type": "std::string",
+              "default": "",
+              "description": "Second key to traverse YAML structure (optional)"
+            },
+            {
+              "name": "key3",
+              "direction": "input",
+              "type": "std::string",
+              "default": "",
+              "description": "Third key to traverse YAML structure (optional)"
+            },
+            {
+              "name": "key4",
+              "direction": "input",
+              "type": "std::string",
+              "default": "",
+              "description": "Fourth key to traverse YAML structure (optional)"
+            },
+            {
+              "name": "key5",
+              "direction": "input",
+              "type": "std::string",
+              "default": "",
+              "description": "Fifth key to traverse YAML structure (optional)"
+            },
+            {
+              "name": "package_name",
+              "direction": "input",
+              "type": "std::string",
+              "default": null,
+              "description": "Name of the ROS2 package containing the YAML file"
+            },
+            {
+              "name": "relative_file_path",
+              "direction": "input",
+              "type": "std::string",
+              "default": null,
+              "description": "Relative path from the package root to the YAML file"
+            },
+            {
+              "name": "value_list",
+              "direction": "output",
+              "type": "std::vector<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::allocator<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > > >",
+              "default": null,
+              "description": "The extracted list as a vector of strings"
+            }
+          ]
+        },
+        {
+          "id": "ReadYamlValue",
+          "node_type": "Action",
+          "subcategory": "YAML Operations",
+          "description": "Reads a string value from a YAML file using nested keys",
+          "ports": [
+            {
+              "name": "case_sensitive",
+              "direction": "input",
+              "type": "bool",
+              "default": "true",
+              "description": "Match YAML keys exactly (default). Set false to ignore case."
+            },
+            {
+              "name": "key1",
+              "direction": "input",
+              "type": "std::string",
+              "default": null,
+              "description": "First key to traverse YAML structure (mandatory)"
+            },
+            {
+              "name": "key2",
+              "direction": "input",
+              "type": "std::string",
+              "default": "",
+              "description": "Second key to traverse YAML structure (optional)"
+            },
+            {
+              "name": "key3",
+              "direction": "input",
+              "type": "std::string",
+              "default": "",
+              "description": "Third key to traverse YAML structure (optional)"
+            },
+            {
+              "name": "key4",
+              "direction": "input",
+              "type": "std::string",
+              "default": "",
+              "description": "Fourth key to traverse YAML structure (optional)"
+            },
+            {
+              "name": "key5",
+              "direction": "input",
+              "type": "std::string",
+              "default": "",
+              "description": "Fifth key to traverse YAML structure (optional)"
+            },
+            {
+              "name": "key6",
+              "direction": "input",
+              "type": "std::string",
+              "default": "",
+              "description": "Sixth key to traverse YAML structure (optional)"
+            },
+            {
+              "name": "optional",
+              "direction": "input",
+              "type": "bool",
+              "default": "false",
+              "description": "Treat an absent key as a valid answer rather than a failure: SUCCESS with an empty `value`, logged at debug. Lets a caller read a key that may not be configured without a Fallback, so that every OTHER lookup failure - missing package, missing file, unparsable YAML, non-scalar value - still FAILS the caller instead of being indistinguishable from 'not configured'."
+            },
+            {
+              "name": "package_name",
+              "direction": "input",
+              "type": "std::string",
+              "default": null,
+              "description": "Name of the ROS2 package containing the YAML file"
+            },
+            {
+              "name": "relative_file_path",
+              "direction": "input",
+              "type": "std::string",
+              "default": null,
+              "description": "Relative path from the package root to the YAML file"
+            },
+            {
+              "name": "value",
+              "direction": "output",
+              "type": "std::string",
+              "default": null,
+              "description": "The extracted string value from the YAML file"
+            }
+          ]
+        },
+        {
+          "id": "SavePathToYaml",
+          "node_type": "Action",
+          "subcategory": "YAML Handling",
+          "description": "<p>Accepts a ROS message object, a namespace, and a file name. Converts and saves the message as a YAML file in the Objectives directory at the provided file name and under the provided namespace within the file.</p>",
+          "ports": [
+            {
+              "name": "message",
+              "direction": "input",
+              "type": "nav_msgs::msg::Path_<std::allocator<void> >",
+              "default": null,
+              "description": "Message to serialize and save to the YAML file."
+            },
+            {
+              "name": "namespace",
+              "direction": "input",
+              "type": "std::string",
+              "default": null,
+              "description": "Top-level YAML key the message is written under within the file."
+            },
+            {
+              "name": "overwrite",
+              "direction": "input",
+              "type": "bool",
+              "default": null,
+              "description": "If true, overwrite the file if it already exists; if false, merge the message into the existing file under the given namespace, which must be non-empty in that case or the Behavior fails."
+            },
+            {
+              "name": "yaml_filename",
+              "direction": "input",
+              "type": "std::string",
+              "default": null,
+              "description": "Path of the YAML file to write. Relative paths are resolved against the active config's objectives source directory."
+            }
+          ]
+        },
+        {
+          "id": "SavePointStampedVectorToYaml",
+          "node_type": "Action",
+          "subcategory": "YAML Handling",
+          "description": "\n    <p>Saves a vector of <code>geometry_msgs::msg::PointStamped</code> messages to a multi-document\n    YAML file in the objectives directory. Each message is written as a separate YAML document,\n    compatible with <code>LoadPointStampedVectorFromYaml</code>.</p>\n",
+          "ports": [
+            {
+              "name": "message",
+              "direction": "input",
+              "type": "std::vector<geometry_msgs::msg::PointStamped_<std::allocator<void> >, std::allocator<geometry_msgs::msg::PointStamped_<std::allocator<void> > > >",
+              "default": "{point_stamped_vector}",
+              "description": "A vector of geometry_msgs::msg::PointStamped messages to write to the file."
+            },
+            {
+              "name": "overwrite",
+              "direction": "input",
+              "type": "bool",
+              "default": "true",
+              "description": "Overwrite the file if it already exists."
+            },
+            {
+              "name": "yaml_filename",
+              "direction": "input",
+              "type": "std::string",
+              "default": "point_stamped_vector",
+              "description": "The name of the YAML file to save."
+            }
+          ]
+        },
+        {
+          "id": "SavePoseStampedVectorToYaml",
+          "node_type": "Action",
+          "subcategory": "User Created Behaviors",
+          "description": "Save a PoseStamped vector (coverage path) to a multi-document YAML file that round-trips with the built-in LoadPoseStampedVectorFromYaml. Fills the missing vector-save so a captured path can be replayed deterministically.",
+          "ports": [
+            {
+              "name": "file_path",
+              "direction": "input",
+              "type": "std::string",
+              "default": "/tmp/coverage_path.yaml",
+              "description": "Absolute path of the YAML file to write (multi-document: one pose per '---' doc, so it loads back with LoadPoseStampedVectorFromYaml)."
+            },
+            {
+              "name": "input",
+              "direction": "input",
+              "type": "std::vector<geometry_msgs::msg::PoseStamped_<std::allocator<void> >, std::allocator<geometry_msgs::msg::PoseStamped_<std::allocator<void> > > >",
+              "default": "{surface_path}",
+              "description": "The vector of PoseStamped (coverage/surface path) to save."
             }
           ]
         },
